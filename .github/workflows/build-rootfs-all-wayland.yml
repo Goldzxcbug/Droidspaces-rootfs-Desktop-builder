@@ -69,7 +69,6 @@ jobs:
       PulseAudio: none
       enable_zh_tz: true
       enable_mesa: true
-      enable_8gen2_wayland: false
       nosnap: true
       enable_systemd257: false
       enable_srf: true
@@ -98,7 +97,6 @@ jobs:
       PulseAudio: none
       enable_zh_tz: false
       enable_mesa: true
-      enable_8gen2_wayland: false
       nosnap: false
       enable_systemd257: false
       enable_srf: false

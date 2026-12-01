@@ -283,7 +283,7 @@ jobs:
                     if desktop_backend_supported "$candidate" "$DESKTOP" "$DISPLAY_BACKEND"; then
                       emit "$candidate" "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$PULSE_AUDIO"
                     fi
-                  done < <(for dockerfile in *.Dockerfile; do basename "${dockerfile%.Dockerfile}"; done | sort)
+                  done < <(known_targets)
                   ;;
                 all-wayland)
                   [ "$DESKTOP" != "none" ] || fail \
@@ -397,7 +397,7 @@ jobs:
         run: |
           chmod +x build_rootfs-native.sh
           ./build_rootfs-native.sh \
-            -i "${{ matrix.template }}.Dockerfile" \
+            -i "${{ matrix.template }}" \
             -v "${{ needs.setup.outputs.build_id }}${{ inputs.asset_variant != '' && format('-{0}', inputs.asset_variant) || '' }}" \
             -K "${{ matrix.desktop }}" \
             -L "${{ matrix.autostart }}" \

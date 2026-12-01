@@ -38,27 +38,34 @@ RUN --mount=type=bind,source=scripts,target=/run/droidspaces-scripts \
 RUN sed -i 's|^path-exclude=/usr/share/locale/\*/LC_MESSAGES/\*.mo|#&|' \
         /etc/dpkg/dpkg.cfg.d/excludes 2>/dev/null || true
 
-RUN apt-get update && \
+RUN if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then \
+        sed -i 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources; \
+    elif [ -f /etc/apt/sources.list ]; then \
+        sed -i 's/main/main restricted universe multiverse/g' /etc/apt/sources.list; \
+    fi && \
+    apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates curl wget && \
     if [ "$ENABLE_nosnap_ARG" = "true" ]; then \
         echo "--> [开启] nosnap: 正在预配置并移除 Ubuntu Snap..." && \
         bash /usr/local/sbin/nosnap; \
     else \
         echo "--> [跳过] 未开启 nosnap"; \
-    fi
+    fi && \
+    apt-get update && \
+    apt-get upgrade -y
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    # 核心工具组件
+    # 核心工具组件（Ubuntu 24.04 官方源无 fastfetch，保留 neofetch）
     bash jq dialog util-linux coreutils diffutils file findutils grep sed gawk curl wget ca-certificates locales bash-completion udev dbus systemd-sysv systemd-resolved neofetch \
     # 用户请求的基础开发/编辑工具
-    git nano  sudo \
+    git nano sudo \
     # 网络与 SSH 工具
     openssh-server net-tools iptables iputils-ping iproute2 dnsutils \
     # 用于系统监控的 procps 进程工具
     procps \
     # 核心内核模块支持
-    kmod tzdata && \
+    kmod tzdata tar && \
     /usr/local/sbin/install-desktop "$DESKTOP" && \
     if [ "$ENABLE_srf_ARG" = "true" ]; then \
         /usr/local/sbin/install-fcitx5 install "${ENABLE_zh_tz_ARG:-false}"; \
@@ -103,9 +110,10 @@ RUN sed -i '/en_US.UTF-8/s/^# //' /etc/locale.gen && \
     mkdir -p /var/run/sshd && \
     sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin no/' /etc/ssh/sshd_config && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
-    # 如果容器内存在默认的 debian 用户，则将其连同家目录一起删除
+    # Ubuntu 默认用户是 ubuntu，删除它避免冲突
     (deluser --remove-home ubuntu || true) && \
-    useradd -m -s /bin/bash ${USERNAME} && echo "${USERNAME}:1234" | chpasswd && \
+    # 创建自定义用户并直接加入 shadow 组，确保锁屏验证权限
+    useradd -m -s /bin/bash -G shadow ${USERNAME} && echo "${USERNAME}:1234" | chpasswd && \
     systemctl enable ssh
 
 # 为所有 Ubuntu RootFS 安装 Droidspaces USB Manager

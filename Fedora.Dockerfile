@@ -1,4 +1,5 @@
-FROM fedora:43 AS customizer
+ARG FEDORA_VERSION=43
+FROM fedora:${FEDORA_VERSION} AS customizer
 
 #######################################################
 ARG DESKTOP

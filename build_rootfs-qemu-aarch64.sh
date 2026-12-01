@@ -34,7 +34,7 @@ while getopts "i:v:K:L:B:P:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     S) ENABLE_systemd257="$OPTARG" ;; # systemd 257 旧内核兼容
     u) USERNAME="$OPTARG" ;; 
     A) LEGACY_ANLAND_INPUT="$OPTARG" ;; # 兼容旧参数
-    *) echo "用法: $0 -i <template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME> [-B <x11|anland-wayland>]" ; exit 1 ;;
+    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME> [-B <x11|anland-wayland>]" ; exit 1 ;;
   esac
 done
 
@@ -84,20 +84,22 @@ if [[ "$DESKTOP" == kde-mobile || "$DESKTOP" == gnome || "$DESKTOP" == anland-ne
       "$DESKTOP" == niri || "$DESKTOP" == hyprland || "$DESKTOP" == mango || "$DESKTOP" == denial ]]; then
   DISPLAY_BACKEND="anland-wayland"
 fi
-# 校验：检查是否传递了 Dockerfile 模板文件
+# 校验：检查是否传递了构建目标或 Dockerfile 模板文件
 if [ -z "$DOCKERFILE" ]; then
-    echo "错误：必须使用 -i 参数指定模板文件。"
+    echo "错误：必须使用 -i 参数指定构建目标或模板文件。"
     exit 1
 fi
 
-# 校验：检查指定的 Dockerfile 文件在本地是否存在
+resolve_target_dockerfile "$DOCKERFILE" "$REPO_DIR"
+PREFIX="$RESOLVED_TARGET"
+DOCKERFILE="$RESOLVED_DOCKERFILE"
+FEDORA_VERSION="$RESOLVED_FEDORA_VERSION"
+
+# 校验：检查解析后的 Dockerfile 文件在本地是否存在
 if [ ! -f "$DOCKERFILE" ]; then
     echo "错误：找不到模板文件 '$DOCKERFILE'。"
     exit 1
 fi
-
-# 提取发行版目标名称
-PREFIX="$(basename "${DOCKERFILE%.Dockerfile}")"
 
 if [[ "$PREFIX" == Fedora-45 && "$DESKTOP" == kde ]]; then
   DISPLAY_BACKEND="anland-wayland"
@@ -184,11 +186,17 @@ FINAL_NAME="${PREFIX}-${DESKTOP}-${DISPLAY_LABEL}-Droidspaces-rootfs-${TARGET_AR
 
 echo "正在运行 Docker Buildx ($PLATFORM 跨架构模式)..."
 
+EXTRA_BUILD_ARGS=()
+if [ -n "$FEDORA_VERSION" ]; then
+  EXTRA_BUILD_ARGS+=(--build-arg "FEDORA_VERSION=$FEDORA_VERSION")
+fi
+
 docker buildx build \
   --build-context "droidspaces-tui=$TUI_DIR" \
   --platform "$PLATFORM" \
   --target export \
   --output type=tar,dest="$TEMP_TAR" \
+  "${EXTRA_BUILD_ARGS[@]}" \
   --build-arg DESKTOP="$DESKTOP" \
   --build-arg DESKTOP_AUTOSTART="$DESKTOP_AUTOSTART" \
   --build-arg DISPLAY_BACKEND="$DISPLAY_BACKEND" \

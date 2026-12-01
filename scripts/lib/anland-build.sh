@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+source "$(dirname -- "${BASH_SOURCE[0]}")/release-download.sh"
+
 anland_package_family() {
     local desktop="${1:-}"
     local backend="${2:-}"
@@ -20,7 +22,7 @@ anland_prepare_release() {
     local family="${1:-}"
     local repository="${2:-}"
     local revision="${3:-}"
-    local manifest release_manifest
+    local manifest manifest_file
 
     case "$family" in kde|gnome|session|niri|hyprland|mango|denial) ;; *) return 1 ;; esac
     [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || {
@@ -43,13 +45,16 @@ anland_prepare_release() {
         return 1
     }
     manifest="anland-${family}-manifest"
-    if ! release_manifest="$(curl -fsSL --retry 3 --connect-timeout 20 \
-        "https://github.com/${repository}/releases/download/${ANLAND_RESOLVED_RELEASE_TAG}/${manifest}")"; then
+    manifest_file="$(mktemp)" || return 1
+    if ! download_release_asset \
+        "https://github.com/${repository}/releases/download/${ANLAND_RESOLVED_RELEASE_TAG}/${manifest}" \
+        "$manifest_file" --retry 3 --connect-timeout 20; then
+        rm -f -- "$manifest_file"
         echo "错误：无法下载 Anland ${family^^} 包 Release 清单。" >&2
         return 1
     fi
 
-    ANLAND_RESOLVED_REVISION="$(printf '%s\n' "$release_manifest" | awk -F= '
+    ANLAND_RESOLVED_REVISION="$(awk -F= '
         $1 == "format" { format = substr($0, index($0, "=") + 1) }
         $1 == "revision" { revision = substr($0, index($0, "=") + 1); revisions++ }
         END {
@@ -57,7 +62,8 @@ anland_prepare_release() {
                 print revision
             }
         }
-    ')"
+    ' "$manifest_file")"
+    rm -f -- "$manifest_file"
     [[ -n "$ANLAND_RESOLVED_REVISION" ]] || {
         echo "错误：Release 清单缺少有效 revision。" >&2
         return 1

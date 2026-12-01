@@ -13,6 +13,7 @@ readonly BUNDLE_LIMIT=33554432
 readonly EXPANDED_LIMIT=67108864
 readonly MEMBER_LIMIT=128
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPT_DIR/lib/release-download.sh"
 OUTPUT="$SCRIPT_DIR/../.build/tui"
 SOURCE="${DROIDSPACES_TUI_SOURCE:-github}"
 CHECK=false
@@ -286,10 +287,9 @@ extract_bundle_archive() {
 
 fetch_file() {
     local name="$1" destination="$2" limit="$3"
-    curl --fail --location --silent --show-error --retry 2 --retry-delay 1 \
+    download_release_asset "$DOWNLOAD_BASE/$name" "$destination" --retry 2 --retry-delay 1 \
         --connect-timeout 15 --max-time 180 --max-filesize "$limit" \
-        --proto '=http,https' --proto-redir '=http,https' \
-        --output "$destination" "$DOWNLOAD_BASE/$name" || die "unable to download $name from $SOURCE"
+        --proto '=http,https' --proto-redir '=http,https' || die "unable to download $name from $SOURCE"
 }
 
 main() {

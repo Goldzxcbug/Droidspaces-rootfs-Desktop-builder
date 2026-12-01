@@ -2,25 +2,28 @@
 set -euo pipefail
 
 usage() {
-  echo "用法：$0 --assets DIR --language zh|en --release-url URL --output FILE" >&2
+  echo "用法：$0 --assets DIR --matrix JSON --build-id ID --release-url URL --output FILE" >&2
   exit 2
 }
 
 ASSETS_DIR=''
-LANGUAGE=''
+MATRIX=''
+BUILD_ID=''
 RELEASE_URL=''
 OUTPUT=''
 while [[ $# -gt 0 ]]; do
+  [[ $# -ge 2 ]] || usage
   case "$1" in
     --assets) ASSETS_DIR="$2"; shift 2 ;;
-    --language) LANGUAGE="$2"; shift 2 ;;
+    --matrix) MATRIX="$2"; shift 2 ;;
+    --build-id) BUILD_ID="$2"; shift 2 ;;
     --release-url) RELEASE_URL="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
     *) usage ;;
   esac
 done
 [[ -d "$ASSETS_DIR" && -n "$RELEASE_URL" && -n "$OUTPUT" ]] || usage
-[[ "$LANGUAGE" == zh || "$LANGUAGE" == en ]] || usage
+[[ "$BUILD_ID" =~ ^v[0-9]{8}-[0-9]{6}$ && -n "$MATRIX" ]] || usage
 
 declare -A distro_name=(
   [Debian-13]='Debian 13' [Ubuntu-26]='Ubuntu 26.04'
@@ -77,50 +80,86 @@ declare -A desktop_detail_en=(
   [denial]='Provides the Denial compositor, Wayland portals, Alacritty terminal, Fuzzel launcher, and a PipeWire audio base'
 )
 
-RELEASE_URL="${RELEASE_URL%/}"
-entries='[]'
-count=0
-shopt -s nullglob
-for path in "$ASSETS_DIR"/*.tar.xz; do
+if ! matrix_rows="$(jq -er '
+  def slug: type == "string" and test("^[A-Za-z0-9][A-Za-z0-9-]*$");
+  to_entries[]
+  | .key as $language
+  | if ($language == "zh" or $language == "en") and (.value | type == "array" and length > 0)
+    then .value[]
+    else error("无效的语言或空构建矩阵")
+    end
+  | if (.template | slug) and (.desktop | slug) and .display_backend == "anland-wayland"
+    then [$language, .template, .desktop] | @tsv
+    else error("无效的 Wayland 构建矩阵项")
+    end
+' <<<"$MATRIX")"; then
+  echo "无法读取 RootFS 发布矩阵。" >&2
+  exit 1
+fi
+
+arch=aarch64
+declare -A expected_files=() archive_paths=()
+while IFS=$'\t' read -r language distro desktop; do
+  if [[ -z "${distro_name[$distro]:-}" || -z "${desktop_name[$desktop]:-}" ]]; then
+    echo "矩阵包含未知的发行版或桌面：$distro/$desktop" >&2
+    exit 1
+  fi
+  file="$distro-$desktop-Wayland-Droidspaces-rootfs-$arch-$BUILD_ID-$language.tar.xz"
+  if [[ -n "${expected_files[$file]:-}" ]]; then
+    echo "矩阵包含重复的镜像：$file" >&2
+    exit 1
+  fi
+  expected_files["$file"]="$language $distro $desktop"
+done <<<"$matrix_rows"
+
+# 下载时保留各任务的 artifact 目录，以便发现重名资产。
+invalid=0
+shopt -s globstar nullglob dotglob
+for path in "$ASSETS_DIR"/**/*.tar.xz; do
   file="${path##*/}"
-  [[ "$file" == *-"$LANGUAGE".tar.xz ]] || continue
-  stem="${file%.tar.xz}"
-  rest="${stem#*-}"
-  distro="${file%%-*}"
-  if [[ "$file" == Debian-13-* ]]; then distro=Debian-13; rest="${file#Debian-13-}"; fi
-  if [[ "$file" == Ubuntu-26-* ]]; then distro=Ubuntu-26; rest="${file#Ubuntu-26-}"; fi
-  if [[ "$file" == Fedora-43-* ]]; then distro=Fedora-43; rest="${file#Fedora-43-}"; fi
-  if [[ "$file" == Fedora-44-* ]]; then distro=Fedora-44; rest="${file#Fedora-44-}"; fi
-  if [[ "$file" == Fedora-45-* ]]; then distro=Fedora-45; rest="${file#Fedora-45-}"; fi
-  if [[ "$file" == Arch-* ]]; then distro=Arch; rest="${file#Arch-}"; fi
-  desktop="${rest%%-Wayland-*}"
-  [[ -n "${desktop_name[$desktop]:-}" ]] || continue
-  middle="${rest#${desktop}-Wayland-Droidspaces-rootfs-}"
-  arch="${middle%%-*}"
-  version_lang="${middle#${arch}-}"
-  version="${version_lang%-${LANGUAGE}}"
-  [[ -n "$version" && -n "$arch" ]] || continue
-  sha256="$(sha256sum "$path" | awk '{print $1}')"
-  size_bytes="$(wc -c < "$path")"
-  if [[ "$LANGUAGE" == zh ]]; then
+  if [[ -z "${expected_files[$file]:-}" || ! -f "$path" || -L "$path" ]]; then
+    echo "构建 $BUILD_ID 包含意外资产：$path" >&2
+    invalid=1
+  elif [[ -n "${archive_paths[$file]:-}" ]]; then
+    echo "构建 $BUILD_ID 包含重复资产：${archive_paths[$file]} 和 $path" >&2
+    invalid=1
+  else
+    archive_paths["$file"]="$path"
+  fi
+done
+for file in "${!expected_files[@]}"; do
+  if [[ -z "${archive_paths[$file]:-}" ]]; then
+    echo "构建 $BUILD_ID 缺少资产：$file" >&2
+    invalid=1
+  fi
+done
+(( invalid == 0 )) || exit 1
+
+RELEASE_URL="${RELEASE_URL%/}"
+build_date="${BUILD_ID#v}"
+mkdir -p -- "$(dirname -- "$OUTPUT")"
+output_tmp="$(mktemp -- "$OUTPUT.XXXXXXXX")"
+trap 'rm -f -- "$output_tmp"' EXIT
+for file in "${!expected_files[@]}"; do
+  read -r language distro desktop <<< "${expected_files[$file]}"
+  path="${archive_paths[$file]}"
+  sha256="$(sha256sum < "$path")"
+  size_bytes="$(stat -c %s -- "$path")"
+  if [[ "$language" == zh ]]; then
     name="${distro_name[$distro]} - ${desktop_label[$desktop]}（Anland Wayland）"
     description="${distro_detail_zh[$distro]}；${desktop_detail_zh[$desktop]}。镜像已配置 Droidspaces 桌面自启动，并启用高通 Adreno/Mesa 支持。"
   else
     name="${distro_name[$distro]} - ${desktop_name[$desktop]} (Anland Wayland)"
     description="${distro_detail_en[$distro]}; ${desktop_detail_en[$desktop]}. The image enables Droidspaces desktop autostart and Qualcomm Adreno/Mesa support."
   fi
-  entry="$(jq -n \
+  jq -n \
     --arg author 'Gold bug' \
     --arg name "$name" --arg distro "${distro_id[$distro]}" \
     --arg description "$description" --arg architecture "$arch" \
-    --arg language "$LANGUAGE" --arg file "$stem" \
-    --arg download_url "$RELEASE_URL/$file" --arg sha256 "$sha256" \
-    --arg version "$version" --arg build_date "${version#v}" \
+    --arg language "$language" --arg file "${file%.tar.xz}" \
+    --arg download_url "$RELEASE_URL/$file" --arg sha256 "${sha256%% *}" \
+    --arg version "$BUILD_ID" --arg build_date "${build_date%%-*}" \
     --argjson size_bytes "$size_bytes" \
-    '{author:$author,name:$name,distro:$distro,description:$description,architecture:$architecture,language:$language,file:$file,download_url:$download_url,sha256:$sha256,size_bytes:$size_bytes,version:$version,build_date:($build_date|split("-")[0])}')"
-  entries="$(jq --argjson entry "$entry" '. + [$entry]' <<<"$entries")"
-  count=$((count + 1))
-done
-(( count == 48 )) || { echo "期望 48 个 $LANGUAGE 资产，实际找到 $count" >&2; exit 1; }
-mkdir -p "${OUTPUT%/*}"
-jq 'sort_by(.distro, .name, .architecture)' <<<"$entries" > "$OUTPUT"
+    '{author:$author,name:$name,distro:$distro,description:$description,architecture:$architecture,language:$language,file:$file,download_url:$download_url,sha256:$sha256,size_bytes:$size_bytes,version:$version,build_date:$build_date}'
+done | jq -s 'sort_by(.language, .distro, .name, .architecture)' > "$output_tmp"
+mv -f -- "$output_tmp" "$OUTPUT"

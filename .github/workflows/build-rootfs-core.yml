@@ -76,6 +76,10 @@ on:
         required: false
         type: boolean
         default: true
+    outputs:
+      matrix:
+        description: 实际用于构建的发行版和桌面矩阵
+        value: ${{ jobs.setup.outputs.matrix }}
 
 jobs:
   # --------------------------------------------------------

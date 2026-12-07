@@ -40,8 +40,11 @@ RUN --mount=type=bind,source=scripts,target=/run/droidspaces-scripts \
 RUN sed -i 's|^path-exclude=/usr/share/locale/\*/LC_MESSAGES/\*.mo|#&|' \
         /etc/dpkg/dpkg.cfg.d/excludes 2>/dev/null || true
 
-RUN sed -i 's/Components: main/Components: main restricted universe multiverse/g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || \
-    sed -i 's/main/main restricted universe multiverse/g' /etc/apt/sources.list 2>/dev/null && \
+RUN if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then \
+        sed -i 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources; \
+    elif [ -f /etc/apt/sources.list ]; then \
+        sed -i 's/main/main restricted universe multiverse/g' /etc/apt/sources.list; \
+    fi && \
     apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates curl wget && \
     if [ "$ENABLE_nosnap_ARG" = "true" ]; then \
@@ -141,12 +144,6 @@ RUN if [ "$PulseAudio" = "socket" ]; then \
     elif [ "$PulseAudio" = "tcp" ]; then \
         echo "PULSE_SERVER=tcp:127.0.0.1:4713" >> /etc/environment; \
     fi
-# 修复anland 音频堵塞
-# RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
-#        mkdir -p /home/${USERNAME}/.config && \
-#       echo -e "\n[Sounds]\nEnable=false" >> /home/${USERNAME}/.config/kdeglobals ; \
-#     fi
-
 
 # 配置桌面会话与可选输入法
 COPY scripts/start/ /tmp/droidspaces-start/

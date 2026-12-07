@@ -12,7 +12,7 @@ Subscribe to the rolling desktop feed in Droidspaces: [Chinese RootFS (GitHub)](
 
 ## What it provides
 
-- Seven distribution targets, with X11 and Anland Wayland support depending on the selected profile and distribution.
+- Eight distribution targets, with X11 and Anland Wayland support depending on the selected profile and distribution.
 - Optional Chinese locale, Fcitx5, Snapdragon GPU support, audio forwarding, development tools, and Docker.
 - Automatic GitHub Release publishing, desktop session startup, USB management, and the `dstui` maintenance menu.
 - TUI and maintenance installers fetched and verified from the `Gold-bug-tui` Release during the build.

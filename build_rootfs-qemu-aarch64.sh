@@ -101,7 +101,7 @@ if [ ! -f "$DOCKERFILE" ]; then
     exit 1
 fi
 
-if [[ "$PREFIX" == Fedora-45 && "$DESKTOP" == kde ]]; then
+if [[ ( "$PREFIX" == Fedora-45 || "$PREFIX" == Arch ) && "$DESKTOP" == kde ]]; then
   DISPLAY_BACKEND="anland-wayland"
 fi
 if [[ "$DISPLAY_BACKEND" == anland-wayland ]]; then

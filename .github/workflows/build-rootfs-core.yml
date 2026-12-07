@@ -255,7 +255,7 @@ jobs:
             fi
 
             case "$TARGET:$DESKTOP" in
-              Fedora-45:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)
+              Fedora-45:kde|Arch:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)
                 DISPLAY_BACKEND="anland-wayland"
                 ;;
             esac

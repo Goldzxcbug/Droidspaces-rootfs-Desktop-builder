@@ -178,7 +178,7 @@ desktop_backend_supported() {
 desktop_wayland_targets_json() {
     case "${1:-}" in
         kde|kde-mobile|gnome|anland-next|niri|hyprland|mango|denial)
-            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-43","Fedora-44","Fedora-45","Arch"]'
+            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-44","Fedora-45","Arch"]'
             ;;
         *) return 1 ;;
     esac

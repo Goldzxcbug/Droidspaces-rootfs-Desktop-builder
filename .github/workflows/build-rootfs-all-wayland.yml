@@ -159,7 +159,7 @@ jobs:
           ## English
 
           Rolling ARM64 RootFS collection for Droidspaces:
-          - Distributions: Debian 13, Ubuntu 26.04, Fedora 43, Fedora 44, Fedora 45, and Arch Linux.
+          - Distributions: Debian 13, Ubuntu 26.04, Fedora 44, Fedora 45, and Arch Linux.
           - Anland Wayland desktops: KDE Plasma, KDE Plasma Mobile, GNOME, Anland Next, Niri, Hyprland, Mango, and Denial.
 
           The archives are available in Chinese and English. Use `rootfs_en.json` or `rootfs_zh.json` as the subscription manifest in Droidspaces RootFS management. The manifests include version, file size, SHA-256 checksum, and download URL for each image.
@@ -169,7 +169,7 @@ jobs:
           ## 中文
 
           面向 Droidspaces 的 ARM64 滚动 RootFS 集合：
-          - 发行版：Debian 13、Ubuntu 26.04、Fedora 43、Fedora 44、Fedora 45 和 Arch Linux。
+          - 发行版：Debian 13、Ubuntu 26.04、Fedora 44、Fedora 45 和 Arch Linux。
           - Anland Wayland 桌面：KDE Plasma、KDE Plasma Mobile、GNOME、Anland Next、Niri、Hyprland、Mango 和 Denial。
 
           压缩包提供中文和英文版本。在 Droidspaces RootFS 管理中添加 `rootfs_zh.json` 或 `rootfs_en.json` 订阅清单即可。清单包含每个镜像的版本、文件大小、SHA-256 校验值和下载地址。

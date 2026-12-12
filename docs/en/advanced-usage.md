@@ -49,7 +49,7 @@ chmod +x build_rootfs-native.sh
   -i Debian-13.Dockerfile -v local -K KDE -L true \
   -B x11 -P socket -g true -a false -b true -c true \
   -d false -e true -f false -h false -n false \
-  -S false -u Gold
+  -S false -C true -u Gold
 ```
 
 QEMU ARM64 example:
@@ -60,10 +60,10 @@ chmod +x build_rootfs-qemu-aarch64.sh
   -i Ubuntu-26.Dockerfile -v local -K KDE -L true \
   -B anland-wayland -P none -g true -a false -b true -c true \
   -d false -e true -f false -h true -n true \
-  -S false -u Gold
+  -S false -C true -u Gold
 ```
 
-The output name resembles `Ubuntu-26-kde-Wayland-Droidspaces-rootfs-aarch64-local.tar.xz`. The scripts use short command-line options; see the beginning of `build_rootfs-native.sh` or `build_rootfs-qemu-aarch64.sh` for the option mapping.
+The output name resembles `Ubuntu-26-kde-Wayland-Droidspaces-rootfs-aarch64-local.tar.xz`. The scripts use short command-line options; see the beginning of `build_rootfs-native.sh` or `build_rootfs-qemu-aarch64.sh` for the option mapping. `-C true/false` controls whether Google Chrome is installed (default `true`); pass `-C false` when you do not need Chrome, see [build options](build-options.md#skipping-google-chrome).
 
 ## Limitations
 

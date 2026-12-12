@@ -43,6 +43,7 @@ Choose the target, desktop, display backend, and optional features on the GitHub
 | `enable_mesa` | `true` / `false`; default `true` | Adds Snapdragon GPU/Mesa support. |
 | `nosnap` | `true` / `false` | Ubuntu only: removes Snap and prevents APT from reinstalling it; defaults differ by workflow. |
 | `enable_systemd257` | `true` / `false`; default `false` | Tries the systemd 257 package family for old Android kernels; only `none` and standard `KDE` are supported. |
+| `enable_chrome` | `true` / `false`; default `true` | Installs and configures native ARM64 Google Chrome in desktop images; set it to `false` to build a RootFS without Chrome. |
 | `enable_srf` | `true` / `false` | Installs Fcitx5; enabled by default in the Chinese workflow, disabled in English. |
 | `enable_binfmt` | `true` / `false`; default `false` | Adds binfmt cross-architecture support; not recommended for Arch. |
 | `enable_yj` | `true` / `false`; default `true` | Improves NAT and Android/Droidspaces hardware recognition. |
@@ -52,6 +53,46 @@ Choose the target, desktop, display backend, and optional features on the GitHub
 | `wayland_package_repository` | Public `owner/repository`; default `Goldzxcbug/droidspaces-package` | Selects the source for prebuilt Anland package Releases. |
 
 For exact defaults, see `.github/workflows/build-rootfs-releases-en.yml` and `build-rootfs-releases.yml`. `enable_systemd257` is experimental and adds build time. Systems already at systemd 257 or older skip installation; details are in the [script guide](../../scripts/README_english.md).
+
+## Skipping Google Chrome
+
+Desktop images install Google Chrome by default (`none` command-line images never install it). Chrome comes from the `google-chrome-stable` package of Google's official repository, and the build also writes a launcher wrapper and desktop entries, so uninstalling the package alone leaves files behind under `/usr/local` and in the home directory. If you do not need Chrome, turn `enable_chrome` off and the image will contain no Chrome files at all:
+
+- GitHub Actions: set `enable_chrome` to `false` in `Run workflow`.
+- Local builds: pass `-C false` to `build_rootfs-native.sh` or `build_rootfs-qemu-aarch64.sh`.
+
+### Removing Chrome from an existing RootFS
+
+An imported RootFS can also be cleaned up by hand. Remove the package for your distribution first, then delete the private files written by the build:
+
+```bash
+# Debian / Ubuntu
+sudo apt-get purge -y google-chrome-stable
+sudo rm -f /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/google-chrome.asc
+
+# Fedora
+sudo dnf remove -y google-chrome-stable
+sudo rm -f /etc/yum.repos.d/google-chrome.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-google-chrome
+
+# Arch Linux ARM
+sudo pacman -Rns --noconfirm google-chrome
+```
+
+```bash
+# Files written by the build: launcher, Anland Wayland compatibility library,
+# desktop entries, and user data
+sudo rm -f /usr/local/bin/google-chrome /usr/local/bin/google-chrome-stable
+sudo rm -rf /usr/local/lib/droidspaces-gbm /usr/local/share/licenses/droidspaces-chrome-gbm
+sudo rm -f /usr/local/share/applications/google-chrome.desktop \
+           /usr/local/share/applications/com.google.Chrome.desktop
+sudo rm -rf /opt/google/chrome
+rm -f ~/.local/share/applications/google-chrome.desktop \
+      ~/.local/share/applications/com.google.Chrome.desktop
+rm -rf ~/.config/google-chrome ~/.cache/google-chrome
+sudo apt-get autoremove -y   # or: sudo dnf autoremove -y
+```
+
+Log out and back in to the desktop session and the Chrome menu entry disappears. To avoid these files permanently, rebuild the RootFS with `enable_chrome=false`; the image is smaller and needs no manual cleanup.
 
 ## Generated Droidspaces recommendations
 

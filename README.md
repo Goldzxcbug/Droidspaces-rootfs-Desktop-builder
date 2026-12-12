@@ -13,7 +13,7 @@
 ## 项目内容
 
 - 八种发行版构建目标，支持 X11 与 Anland Wayland（依桌面和发行版而定）。
-- 可选中文环境、Fcitx5、Snapdragon GPU 支持、音频转发、开发工具和 Docker。
+- 可选中文环境、Fcitx5、Google Chrome、Snapdragon GPU 支持、音频转发、开发工具和 Docker。
 - RootFS 自动发布到 GitHub Releases；容器内提供桌面会话、USB 管理和 `dstui` 维护菜单。
 - TUI 与维护安装器在构建时从 `Gold-bug-tui` Release 获取并校验。
 

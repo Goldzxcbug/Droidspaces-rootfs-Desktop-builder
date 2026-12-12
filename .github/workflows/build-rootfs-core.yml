@@ -42,6 +42,9 @@ on:
       enable_systemd257:
         required: true
         type: boolean
+      enable_chrome:
+        required: true
+        type: boolean
       enable_srf:
         required: true
         type: boolean
@@ -417,6 +420,7 @@ jobs:
             -h "${{ inputs.enable_srf }}" \
             -n "${{ inputs.nosnap }}" \
             -S "${{ inputs.enable_systemd257 }}" \
+            -C "${{ inputs.enable_chrome }}" \
             -u "$CUSTOM_USERNAME"
 
       - name: ${{ inputs.ui_language == 'zh' && '上传构建产物' || 'Upload build artifacts' }}
@@ -467,6 +471,7 @@ jobs:
           PULSE_AUDIO: ${{ needs.setup.outputs.pulseaudio_effective }}
           ENABLE_NOSNAP: ${{ inputs.nosnap }}
           ENABLE_SYSTEMD257: ${{ inputs.enable_systemd257 }}
+          ENABLE_CHROME: ${{ inputs.enable_chrome }}
           ENABLE_ZH_TZ: ${{ inputs.enable_zh_tz }}
           ENABLE_MESA: ${{ inputs.enable_mesa }}
           ENABLE_FCITX5: ${{ inputs.enable_srf }}
@@ -494,6 +499,7 @@ jobs:
           - Anland 音频说明：Wayland 模式使用 Anland 应用内置音频，无需 PulseAudio
           - 移除 Ubuntu Snap：$ENABLE_NOSNAP
           - systemd 257 旧内核兼容：$ENABLE_SYSTEMD257
+          - 安装 Google Chrome：$ENABLE_CHROME
           - 使用中文并设置上海时区：$ENABLE_ZH_TZ
           - 高通骁龙 GPU 支持：$ENABLE_MESA
           - Fcitx 5 输入法支持：$ENABLE_FCITX5
@@ -520,6 +526,7 @@ jobs:
           - Anland audio note: Wayland mode uses the built-in Anland app audio, so PulseAudio is not needed
           - nosnap: $ENABLE_NOSNAP
           - systemd 257 old-kernel compatibility: $ENABLE_SYSTEMD257
+          - Google Chrome: $ENABLE_CHROME
           - Use Chinese as Primary Language: $ENABLE_ZH_TZ
           - Qualcomm Snapdragon GPU Support: $ENABLE_MESA
           - Input Method Fcitx 5 Support: $ENABLE_FCITX5

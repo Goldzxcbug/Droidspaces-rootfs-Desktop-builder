@@ -86,6 +86,11 @@ on:
         required: true
         type: boolean
         default: false
+      enable_chrome:
+        description: 安装 Google Chrome
+        required: true
+        type: boolean
+        default: true
       enable_srf:
         description: 开启 fcitx5 输入法
         required: true
@@ -142,6 +147,7 @@ jobs:
       enable_mesa: ${{ inputs.enable_mesa }}
       nosnap: ${{ inputs.nosnap }}
       enable_systemd257: ${{ inputs.enable_systemd257 }}
+      enable_chrome: ${{ inputs.enable_chrome }}
       enable_srf: ${{ inputs.enable_srf }}
       enable_binfmt: ${{ inputs.enable_binfmt }}
       enable_yj: ${{ inputs.enable_yj }}

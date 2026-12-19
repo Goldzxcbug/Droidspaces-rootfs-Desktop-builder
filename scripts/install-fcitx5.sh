@@ -8,6 +8,7 @@ die() {
 
 install_packages() {
     chinese=$1
+    optional_qt6=false
     . "${ROOTFS_DIR:-}/etc/os-release"
     case "$ID" in
         debian|ubuntu)
@@ -16,8 +17,14 @@ install_packages() {
                 fcitx5-frontend-qt5 fcitx5-frontend-qt6
             ;;
         fedora)
-            set -- dnf install -y --setopt=install_weak_deps=False fcitx5 fcitx5-configtool \
-                fcitx5-gtk2 fcitx5-gtk3 fcitx5-gtk4 fcitx5-qt5 fcitx5-qt6
+            set -- dnf install -y --setopt=install_weak_deps=False fcitx5 \
+                fcitx5-gtk2 fcitx5-gtk3 fcitx5-gtk4 fcitx5-qt5
+            # KWin provides native Wayland input while Fedora's fcitx5-qt6
+            # rebuild catches up with an exact qt6-qtbase version requirement.
+            case "${DISPLAY_BACKEND:-}:${DESKTOP:-}" in
+                anland-wayland:kde|anland-wayland:kde-mobile) optional_qt6=true ;;
+                *) set -- "$@" fcitx5-qt6 fcitx5-configtool ;;
+            esac
             ;;
         arch|archarm|archlinux)
             set -- pacman -S --noconfirm --needed fcitx5-im
@@ -28,6 +35,14 @@ install_packages() {
         set -- "$@" fcitx5-chinese-addons
     fi
     "$@"
+    if [ "$optional_qt6" = true ]; then
+        dnf install -y --setopt=install_weak_deps=False --skip-broken fcitx5-qt6 fcitx5-configtool
+        for package in fcitx5-qt6 fcitx5-configtool; do
+            if ! rpm -q --quiet "$package"; then
+                printf 'install-fcitx5: warning: skipped %s due to unresolved dependencies\n' "$package" >&2
+            fi
+        done
+    fi
 }
 
 append_config() {

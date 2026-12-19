@@ -41,7 +41,7 @@ RUN dnf install -y --setopt=install_weak_deps=False \
     # 用户请求的基础开发/编辑工具
     git nano sudo \
     # 网络与 SSH 工具（包含 DHCP 客户端）
-    openssh-server net-tools iptables iptables-legacy iputils iproute bind-utils dhcp-client \
+    openssh-server net-tools iptables iptables-legacy iputils iproute bind-utils dhcp-client systemd-networkd \
     # 用于系统监控的 procps 进程工具
     procps-ng \
     # 核心内核模块支持及语言包
@@ -222,14 +222,14 @@ if [ -f "$GUEST_SYSTEMD_PATH/dbus.service" ]; then
 fi
 
 if [ "$ENABLE_yj_ARG" = "true" ]; then
-    for service in systemd-udevd.service systemd-resolved.service systemd-networkd.service NetworkManager.service; do
+    for service in systemd-udevd.service NetworkManager.service; do
         if [ -f "$GUEST_SYSTEMD_PATH/$service" ]; then
             ln -sf "$GUEST_SYSTEMD_PATH/$service" "/etc/systemd/system/multi-user.target.wants/$service"
         fi
     done
 else
     # 未启用硬件支持时，屏蔽容器内不需要的系统服务
-    for service in systemd-udevd.service systemd-resolved.service systemd-networkd.service NetworkManager.service; do
+    for service in systemd-udevd.service NetworkManager.service; do
         ln -sf /dev/null "/etc/systemd/system/$service"
     done
 fi
@@ -257,17 +257,29 @@ for unit in systemd-udevd.service systemd-udev-trigger.service systemd-udev-sett
     printf "[Unit]\nConditionPathIsReadWrite=\n" > "/etc/systemd/system/${unit}.d/99-readonly-fix.conf"
 done
 
-# 仅在 NAT 或网关网络模式下启动网络服务
-for unit in NetworkManager.service dhcpcd.service systemd-resolved.service systemd-networkd.service; do
-    if [ -f "$GUEST_SYSTEMD_PATH/$unit" ] || [ -f "/etc/systemd/system/multi-user.target.wants/$unit" ]; then
-        mkdir -p "/etc/systemd/system/${unit}.d"
-        cat > "/etc/systemd/system/${unit}.d/99-netmode-limit.conf" << 'EOF'
-[Service]
-ExecCondition=
-ExecCondition=/bin/sh -c "grep -qE 'net_mode=(nat|gateway)' /run/droidspaces/container.config"
-EOF
-    fi
+# 网关模式未指定 DNS 时，Droidspaces 将 /etc/resolv.conf 链接到 /run/systemd/resolve/resolv.conf。
+# 无论是否开启硬件识别，都由 networkd 获取租约并将网关 DNS 交给 resolved。
+for service in systemd-networkd.service systemd-resolved.service; do
+    ln -sf "$GUEST_SYSTEMD_PATH/$service" "/etc/systemd/system/multi-user.target.wants/$service"
 done
+
+limit_net_mode() {
+    mkdir -p "/etc/systemd/system/$1.d"
+    cat > "/etc/systemd/system/$1.d/99-netmode-limit.conf" << EOF
+[Service]
+ExecCondition=/usr/bin/grep -qxE 'net_mode=$2' /run/droidspaces/container.config
+EOF
+}
+
+# 网关模式只允许 networkd 管理 eth*，避免多个 DHCP 客户端争用接口。
+limit_net_mode systemd-networkd.service gateway
+limit_net_mode NetworkManager.service nat
+limit_net_mode dhcpcd.service nat
+if [ "$ENABLE_yj_ARG" = "true" ]; then
+    limit_net_mode systemd-resolved.service '(nat|gateway)'
+else
+    limit_net_mode systemd-resolved.service gateway
+fi
 
 for unit in systemd-udevd.service systemd-udev-trigger.service systemd-udev-settle.service; do
     if [ -f "$GUEST_SYSTEMD_PATH/$unit" ] || [ -f "/etc/systemd/system/multi-user.target.wants/$unit" ]; then
@@ -292,7 +304,7 @@ After=network.target
 
 [Service]
 Type=forking
-ExecCondition=/bin/sh -c "grep -qE 'net_mode=(nat|gateway)' /run/droidspaces/container.config"
+ExecCondition=/usr/bin/grep -qx net_mode=nat /run/droidspaces/container.config
 ExecStart=/usr/sbin/dhclient
 Restart=on-failure
 

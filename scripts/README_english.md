@@ -26,7 +26,7 @@ This directory contains installers used while building the RootFS, maintenance t
 
 The build entry points run `sync-tui.sh` to fetch and extract `Gold-bug-tui.tar.gz`, then pass the extracted directory and `scripts/` as read-only BuildKit mounts to `install-rootfs-tools.sh`. The seven Anland entry points are retained, with shared functions installed under `/usr/local/lib/droidspaces/tui/`. KDE/KDE Mobile images include the PipeWire configuration; Anland Wayland images include the WirePlumber configuration.
 
-Images provide `droidspaces-tui`, `droidspaces-gpu`, `droidspaces-video.sh`, `install-mesa`, `install-hangover-wine`, `install-winefonts`, and the `install-anland-*` commands. Their features follow the release fetched during the build.
+Images provide `droidspaces-tui`, `droidspaces-gpu`, `droidspaces-video.sh`, `install-mesa`, `install-hangover-wine`, `install-winefonts`, `install-mission-center`, and the `install-anland-*` commands. Their features follow the release fetched during the build.
 
 ## Droidspaces TUI
 
@@ -54,6 +54,7 @@ The main menu provides the following entries. Enter a number or letter, then pre
 | `[2] Anland` | View desktop component versions and install, update, or remove the matching Anland component. |
 | `[3] Hangover Wine` | Install, update, or remove Hangover Wine. |
 | `[4] Wine fonts` | Install, update, or remove the font bundle. |
+| `[5] Mission Center` | Install, update, or remove Mission Center (Debian 13, Ubuntu 25.10/26.04, Fedora 43/44/45, Arch Linux ARM). |
 | `F` | Refresh component state and upstream versions. |
 | `C` | Clear the Hangover manifest cache or all downloaded files. |
 | `U` | Check for updates; update the TUI, managed installers, or everything. |

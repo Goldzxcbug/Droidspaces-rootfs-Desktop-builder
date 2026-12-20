@@ -57,7 +57,7 @@ main() {
     TUI_DIR="$(cd -- "$TUI_DIR" && pwd -P)"
     for name in droidspaces-tui.sh droidspaces-gpu.sh droidspaces-video.sh \
         install-anland-{kde,gnome,next,niri,hyprland,mango,denial}.sh \
-        install-{mesa,hangover-wine,winefonts}.sh Gold-bug-tui-manifest Gold-bug-tui-files \
+        install-{mesa,hangover-wine,winefonts,mission-center}.sh Gold-bug-tui-manifest Gold-bug-tui-files \
         lib/anland-common.sh lib/anland-archive-common.sh lib/anland-compositor-common.sh; do
         [[ -f "$TUI_DIR/$name" && ! -L "$TUI_DIR/$name" ]] || die "missing regular TUI file: $name"
     done
@@ -103,7 +103,7 @@ main() {
         done
         install_file install-anland-desktop.sh /usr/local/sbin/install-anland-desktop
     fi
-    for name in mesa hangover-wine winefonts; do
+    for name in mesa hangover-wine winefonts mission-center; do
         install_tui_file "install-$name.sh" "/usr/local/sbin/install-$name"
     done
     install_tui_file droidspaces-tui.sh /usr/local/bin/droidspaces-tui

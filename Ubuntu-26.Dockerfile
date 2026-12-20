@@ -176,6 +176,13 @@ RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
     else \
         echo "--> [跳过] 未启用 Google Chrome"; \
     fi
+
+# 为桌面镜像默认安装 Mission Center（容器与移动端 SoC 适配版，apt 托管）
+RUN if [ "$DESKTOP" != "none" ]; then \
+        /usr/local/sbin/install-mission-center --1; \
+    else \
+        echo "--> [跳过] 无桌面镜像不默认安装 Mission Center"; \
+    fi
 # 修复容器内的 DHCP 网络服务配置
 RUN mkdir -p /etc/systemd/network && \
     cat <<'EOF' > /etc/systemd/network/10-eth-dhcp.network

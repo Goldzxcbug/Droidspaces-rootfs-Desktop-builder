@@ -63,7 +63,7 @@ asset_metadata() {
         droidspaces-gpu.sh) printf 'tui\t/usr/local/bin/droidspaces-gpu' ;;
         droidspaces-video.sh) printf 'tui\t/usr/local/bin/droidspaces-video.sh' ;;
         install-tui.sh) printf 'bootstrap\t-' ;;
-        install-mesa.sh|install-hangover-wine.sh|install-winefonts.sh|install-anland-kde.sh|install-anland-gnome.sh|install-anland-next.sh|install-anland-niri.sh|install-anland-hyprland.sh|install-anland-mango.sh|install-anland-denial.sh)
+        install-mesa.sh|install-hangover-wine.sh|install-winefonts.sh|install-mission-center.sh|install-anland-kde.sh|install-anland-gnome.sh|install-anland-next.sh|install-anland-niri.sh|install-anland-hyprland.sh|install-anland-mango.sh|install-anland-denial.sh)
             printf 'installer\t/usr/local/sbin/%s' "${1%.sh}"
             ;;
         lib/*)
@@ -200,7 +200,7 @@ parse_manifest() {
             die 'release must contain its bootstrap and TUI bundle'
         REVISION="${fields[revision]}"
     else
-        ((roots == 14)) || die 'bundle must contain all 14 registered TUI scripts'
+        ((roots == 15)) || die 'bundle must contain all 15 registered TUI scripts'
         for name in anland-common.sh anland-archive-common.sh anland-compositor-common.sh; do
             [[ -n "${seen[lib/$name]+present}" ]] || die "bundle is missing shared library: $name"
         done

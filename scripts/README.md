@@ -26,7 +26,7 @@
 
 构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。KDE/KDE Mobile 镜像安装 PipeWire 配置；Anland Wayland 镜像安装 WirePlumber 配置。
 
-镜像内提供 `droidspaces-tui`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
+镜像内提供 `droidspaces-tui`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
 
 ## Droidspaces TUI
 
@@ -54,6 +54,7 @@ bash .build/tui/droidspaces-tui.sh
 | `[2] Anland` | 查看桌面组件版本，安装、更新或卸载匹配的 Anland 组件。 |
 | `[3] Hangover Wine` | 安装、更新或卸载 Hangover Wine。 |
 | `[4] Wine 字体` | 安装、更新或卸载字体包。 |
+| `[5] Mission Center` | 安装、更新或卸载 Mission Center 系统监控器（Debian 13、Ubuntu 25.10/26.04、Fedora 43/44/45、Arch Linux ARM）。 |
 | `F` | 刷新组件状态和上游版本。 |
 | `C` | 清理 Hangover 清单缓存或全部下载缓存。 |
 | `U` | 检查更新，更新 TUI、受管安装脚本或全部内容。 |

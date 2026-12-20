@@ -152,7 +152,7 @@ RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
 
 # 为桌面镜像默认安装 Mission Center（容器与移动端 SoC 适配版，pacman 托管）
 RUN if [ "$DESKTOP" != "none" ]; then \
-        /usr/local/sbin/install-mission-center --1; \
+        /usr/local/sbin/install-mission-center --1 --user "${USERNAME}"; \
     else \
         echo "--> [跳过] 无桌面镜像不默认安装 Mission Center"; \
     fi

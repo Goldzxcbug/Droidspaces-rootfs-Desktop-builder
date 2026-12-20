@@ -162,7 +162,7 @@ RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
 
 # 桌面镜像默认安装 Mission Center 原生软件包（Droidspaces 容器硬件适配版）。
 RUN if [ "$DESKTOP" != "none" ]; then \
-        /usr/local/sbin/install-mission-center --1; \
+        /usr/local/sbin/install-mission-center --1 --user "${USERNAME}"; \
     else \
         echo "--> [跳过] 无桌面镜像不安装 Mission Center"; \
     fi

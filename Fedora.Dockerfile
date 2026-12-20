@@ -153,7 +153,7 @@ RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
 
 # 为 Fedora 43/44/45 桌面镜像默认安装 Mission Center（dnf 托管）
 RUN if [ "$DESKTOP" != "none" ]; then \
-        /usr/local/sbin/install-mission-center --1; \
+        /usr/local/sbin/install-mission-center --1 --user "${USERNAME}"; \
     else \
         echo "--> [跳过] 无桌面镜像不安装 Mission Center"; \
     fi

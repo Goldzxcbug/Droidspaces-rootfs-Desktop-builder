@@ -24,7 +24,7 @@ Choose the target, desktop, display backend, and optional features on the GitHub
 | `none` | Command-line environment. |
 | `KDE` | KDE Plasma; Fedora 45 and Arch support Anland Wayland only, while other supported targets may use X11 or Anland Wayland. |
 | `KDE mobile` | Touch-first Plasma Mobile; requires Anland Wayland. |
-| `GNOME` | A full Anland Wayland desktop on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM, with a terminal, file manager, settings, system monitor, keyring, portal, and common document/media apps. |
+| `GNOME` | A full Anland Wayland desktop on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM, with a terminal, file manager, settings, keyring, portal, and common document/media apps. |
 | `Anland Next` | An Anland session with rootless Xwayland and mini-wm, without a full desktop; Wayland only. |
 | `Niri`, `Hyprland`, `Mango`, `Denial` | Anland Wayland compositors on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM. They include a basic terminal, XDG portal, audio, and fonts, without a full desktop application set. |
 

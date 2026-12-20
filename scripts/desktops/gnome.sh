@@ -39,7 +39,7 @@ install_apt() {
         dbus-x11 dbus-user-session libdisplay-info-bin
         fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
         gnome-shell gnome-session gnome-control-center gnome-settings-daemon mutter
-        gnome-terminal gnome-text-editor nautilus gnome-system-monitor gnome-tweaks
+        gnome-terminal gnome-text-editor nautilus gnome-tweaks
         gnome-keyring libpam-gnome-keyring polkitd upower
         pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
         mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
@@ -71,6 +71,33 @@ install_apt() {
     if [[ "$ID:$VERSION_ID" == debian:13 ]]; then
         systemctl --root=/ disable gdm3.service display-manager.service
         systemctl --root=/ mask gdm3.service display-manager.service
+        # Debian 13 的 gnome 元包通过 gnome-core 硬依赖 gnome-system-monitor；
+        # 保留元包避免破坏依赖链，改为隐藏其桌面入口（由 Mission Center 替代）。
+        install -d -m 0755 /usr/local/share/applications
+        local monitor_desktop matched=0
+        for monitor_desktop in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop; do
+            if [[ -f "/usr/share/applications/$monitor_desktop" ]]; then
+                cat > "/usr/local/share/applications/$monitor_desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Hidden=true
+NoDisplay=true
+EOF
+                chmod 0644 "/usr/local/share/applications/$monitor_desktop"
+                matched=1
+            fi
+        done
+        if [[ "$matched" -eq 0 ]]; then
+            cat > /usr/local/share/applications/org.gnome.SystemMonitor.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Hidden=true
+NoDisplay=true
+EOF
+            chmod 0644 /usr/local/share/applications/org.gnome.SystemMonitor.desktop
+        fi
     fi
 }
 
@@ -78,7 +105,7 @@ install_arch() {
     pacman -S --noconfirm --needed \
         noto-fonts noto-fonts-cjk noto-fonts-emoji \
         gnome-shell gnome-session gnome-control-center gnome-settings-daemon mutter \
-        gnome-terminal gnome-text-editor nautilus gnome-system-monitor gnome-tweaks \
+        gnome-terminal gnome-text-editor nautilus gnome-tweaks \
         gnome-keyring polkit upower \
         pipewire pipewire-alsa pipewire-pulse wireplumber \
         mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark \
@@ -106,7 +133,7 @@ install_fedora() {
         dbus-x11 libdisplay-info \
         google-noto-sans-cjk-fonts google-noto-color-emoji-fonts \
         gnome-shell gnome-session gnome-control-center gnome-settings-daemon mutter \
-        gnome-terminal gnome-text-editor nautilus gnome-system-monitor gnome-tweaks \
+        gnome-terminal gnome-text-editor nautilus gnome-tweaks \
         gnome-keyring polkit upower pipewire pipewire-alsa pipewire-pulseaudio wireplumber \
         glx-utils vulkan-tools pulseaudio-utils aha clinfo dmidecode glmark2 vkmark \
         wayland-utils xorg-x11-server-Xwayland xdg-user-dirs \

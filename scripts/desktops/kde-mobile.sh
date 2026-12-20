@@ -43,7 +43,7 @@ install_apt() {
                 plasma-nano plasma-mobile plasma-mobile-phone maliit-keyboard maliit-framework \
                 kwin-wayland pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower pulseaudio-utils \
                 konsole dolphin kate kinfocenter mesa-utils vulkan-tools \
-                systemsettings plasma-systemmonitor kde-config-screenlocker kio-extras xdg-user-dirs \
+                systemsettings kde-config-screenlocker kio-extras xdg-user-dirs \
                 dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers kimageformat6-plugins plasma-settings angelfish \
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop libcanberra-pulse \
                 polkit-kde-agent-1 libpam-systemd libpam-modules libpam-kwallet5 \
@@ -57,7 +57,7 @@ install_apt() {
                 plasma-nano plasma-mobile plasma-mobile-phone maliit-keyboard maliit-framework maliit-server-qt6 \
                 kwin-wayland pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower pulseaudio-utils \
                 konsole dolphin kate kinfocenter mesa-utils vulkan-tools \
-                systemsettings plasma-systemmonitor kde-config-screenlocker kio-extras xdg-user-dirs \
+                systemsettings kde-config-screenlocker kio-extras xdg-user-dirs \
                 dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers kimageformat6-plugins plasma-settings angelfish \
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop libcanberra-pulse \
                 polkit-kde-agent-1 libpam-systemd libpam-modules libpam-kwallet5 qml6-module-org-kde-kirigami qml6-module-qtquick-controls \
@@ -84,7 +84,7 @@ install_fedora() {
         plasma-nano plasma-mobile maliit-keyboard maliit-framework \
         kwin pipewire pipewire-alsa pipewire-pulseaudio wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower pulseaudio-utils \
         konsole dolphin kate kinfocenter glx-utils vulkan-tools \
-        "$settings_package" plasma-systemmonitor kscreenlocker kio-extras xdg-user-dirs \
+        "$settings_package" kscreenlocker kio-extras xdg-user-dirs \
         dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers kf6-kimageformats plasma-settings angelfish \
         gstreamer1-plugins-base gstreamer1-plugins-good sound-theme-freedesktop libcanberra-gtk3 \
         polkit-kde-agent-1 plasma-workspace breeze-icon-theme plasma-breeze qt6-qtsvg \
@@ -99,7 +99,7 @@ install_arch() {
         kwin qt6-wayland qt6-svg qt6-virtualkeyboard wayland-utils xorg-server \
         pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower \
         kscreen ark konsole qmlkonsole dolphin kate kinfocenter mesa-utils libpulse vulkan-tools \
-        aha clinfo dmidecode kfind plasma-systemmonitor filelight glmark2 vkmark \
+        aha clinfo dmidecode kfind filelight glmark2 vkmark \
         systemsettings kscreenlocker kio-extras xdg-user-dirs \
         dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers kimageformats \
         plasma-browser-integration angelfish kclock libcanberra \

@@ -442,6 +442,7 @@ jobs:
         with:
           name: ${{ matrix.template }}-${{ matrix.desktop }}-${{ matrix.display_backend }}-${{ inputs.asset_variant }}-rootfs
           path: "*.tar.xz"
+          if-no-files-found: error
           retention-days: 1
 
   # --------------------------------------------------------
@@ -465,11 +466,19 @@ jobs:
         with:
           pattern: "*-rootfs"
           merge-multiple: true
+          path: release_assets
 
-      - name: ${{ inputs.ui_language == 'zh' && '整理发布文件' || 'Organize release files' }}
+      - name: ${{ inputs.ui_language == 'zh' && '核对构建产物数量' || 'Check archive count' }}
+        env:
+          BUILD_MATRIX: ${{ needs.setup.outputs.matrix }}
         run: |
-          mkdir -p release_assets
-          mv *.tar.xz release_assets/
+          shopt -s nullglob
+          archives=(release_assets/*.tar.xz)
+          expected="$(jq -er 'length' <<< "$BUILD_MATRIX")"
+          if (( expected == 0 || ${#archives[@]} != expected )); then
+            echo "::error::Expected $expected RootFS archives, found ${#archives[@]}"
+            exit 1
+          fi
 
       - name: ${{ inputs.ui_language == 'zh' && '生成发布说明' || 'Prepare Release notes' }}
         env:
@@ -552,20 +561,99 @@ jobs:
           EOF
           fi
 
-      - name: ${{ inputs.ui_language == 'zh' && '创建草稿 Release 并上传文件' || 'Stage draft Release and upload assets' }}
+      - name: ${{ inputs.ui_language == 'zh' && '补传并校验草稿 Release 附件' || 'Resume and verify draft Release uploads' }}
         id: stage-release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.setup.outputs.build_id }}
-          target_commitish: ${{ github.sha }}
-          name: ${{ inputs.ui_language == 'zh' && format('Droidspaces 根文件系统 {0}', needs.setup.outputs.build_id) || format('Droidspaces RootFS {0}', needs.setup.outputs.build_id) }}
-          files: "release_assets/*"
-          body_path: release-notes.md
-
-          draft: true
-          prerelease: false
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.setup.outputs.build_id }}
+          RELEASE_TITLE: ${{ inputs.ui_language == 'zh' && format('Droidspaces 根文件系统 {0}', needs.setup.outputs.build_id) || format('Droidspaces RootFS {0}', needs.setup.outputs.build_id) }}
+        run: |
+          set -euo pipefail
+          shopt -s inherit_errexit
+          releases="repos/$GITHUB_REPOSITORY/releases"
+
+          read_pages() {
+            local delay pages
+            for delay in 0 5 10; do
+              sleep "$delay"
+              if pages="$(gh api --paginate --slurp "$1?per_page=100" | jq -ce 'add // []')"; then
+                printf '%s\n' "$pages"
+                return
+              fi
+            done
+            return 1
+          }
+
+          matches="$(read_pages "$releases" | jq -c --arg tag "$RELEASE_TAG" 'map(select(.tag_name == $tag))')"
+          if [[ "$matches" == '[]' ]]; then
+            draft="$(gh api "$releases" --method POST -f tag_name="$RELEASE_TAG" \
+              -f target_commitish="$GITHUB_SHA" -f name="$RELEASE_TITLE" \
+              -F body=@release-notes.md -F draft=true)"
+          else
+            draft="$(jq -ce 'if length == 1 then .[0] else error("Ambiguous release tag") end' <<< "$matches")"
+          fi
+          release_id="$(jq -er --arg sha "$GITHUB_SHA" --arg title "$RELEASE_TITLE" '
+            if .draft and .target_commitish == $sha and .name == $title then .id
+            else error("Refusing to modify a published or unrelated release") end
+          ' <<< "$draft")"
+
+          # 每个压缩包只计算一次摘要，重试时复用。
+          expected="$(
+            for path in release_assets/*.tar.xz; do
+              [[ -s "$path" ]] || exit 1
+              digest="$(sha256sum "$path")"
+              size="$(stat -c %s "$path")"
+              jq -cn --arg name "${path##*/}" --argjson size "$size" --arg digest "sha256:${digest%% *}" \
+                '{name:$name, size:$size, digest:$digest}'
+            done | jq -sce 'INDEX(.name)'
+          )"
+
+          upload_one() {
+            local name="$1" stale_id="$2"
+            if [[ "$stale_id" != 0 ]]; then
+              gh api --method DELETE "$releases/assets/$stale_id" || return 1
+            fi
+            echo "Uploading $name"
+            timeout 20m gh release upload "$RELEASE_TAG" "release_assets/$name" --repo "$GITHUB_REPOSITORY"
+          }
+
+          # 初次上传后最多重试五次。即使连接中断，也先回读附件清单再决定是否补传。
+          for delay in 0 5 10 20 40 80 verify; do
+            if [[ "$delay" != verify ]]; then sleep "$delay"; fi
+            pending="$(read_pages "$releases/$release_id/assets" | jq -r --argjson expected "$expected" '
+              INDEX(.name) as $remote
+              | if ($remote | keys) - ($expected | keys) != [] then error("Unexpected draft assets") else . end
+              | $expected[] as $file
+              | $remote[$file.name] as $asset
+              | if $asset == null then [$file.name, 0]
+                elif $asset.state == "starter" then [$file.name, $asset.id]
+                elif $asset.state != "uploaded" or ($asset.digest | not) then error("Cannot verify " + $file.name)
+                elif $asset.size == $file.size and $asset.digest == $file.digest then empty
+                else [$file.name, $asset.id] end
+              | @tsv
+            ')"
+            if [[ -z "$pending" ]]; then
+              echo "All RootFS archives verified for $RELEASE_TAG"
+              echo "id=$release_id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$delay" == verify ]]; then
+              echo "::error::RootFS uploads still incomplete after 5 retries"
+              cut -f1 <<< "$pending"
+              exit 1
+            fi
+
+            active=0
+            while IFS=$'\t' read -r name stale_id; do
+              if (( active == 2 )); then
+                wait -n || true
+              else
+                ((++active))
+              fi
+              (upload_one "$name" "$stale_id" || echo "::warning::Upload unconfirmed for $name") &
+            done <<< "$pending"
+            wait
+          done
 
       - name: ${{ inputs.ui_language == 'zh' && '发布已验证的 Release' || 'Publish staged Release' }}
         env:

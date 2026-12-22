@@ -1,4 +1,37 @@
-FROM ogarcia/archlinux AS customizer
+FROM ogarcia/archlinux AS arch-base
+
+RUN sed -i '/^#ParallelDownloads/s/^#//' /etc/pacman.conf && \
+    sed -i '/NoExtract.*locale/d' /etc/pacman.conf && \
+    sed -i '/NoExtract.*i18n/d' /etc/pacman.conf && \
+    pacman -Sy --noconfirm archlinux-keyring glibc && \
+    pacman -Su --noconfirm
+
+# Arch Mesa 和 Hyprland Anland 的预编译包仍依赖 libdisplay-info.so.3。
+FROM arch-base AS libdisplay-info3
+ARG ENABLE_mesa_ARG
+ARG DESKTOP
+ARG DISPLAY_BACKEND
+
+RUN --mount=type=bind,source=scripts/arch/libdisplay-info3,target=/run/libdisplay-info3 <<'EOF_RUN'
+    set -eu
+    mkdir -p /packages
+    if [ "$ENABLE_mesa_ARG" != "true" ] && \
+       { [ "$DESKTOP" != "hyprland" ] || [ "$DISPLAY_BACKEND" != "anland-wayland" ]; }; then
+        exit 0
+    fi
+
+    pacman -S --noconfirm --needed base-devel meson ninja pkgconf hwdata curl ca-certificates
+    work_dir=$(mktemp -d)
+    cd "$work_dir"
+    install -m 644 /run/libdisplay-info3/PKGBUILD PKGBUILD
+    chown -R nobody:nobody "$work_dir"
+    runuser -u nobody -- env PKGEXT=.pkg.tar.zst makepkg --noconfirm
+    install -m 644 ./*.pkg.tar.zst /packages/libdisplay-info3.pkg.tar.zst
+    cd /
+    rm -rf "$work_dir"
+EOF_RUN
+
+FROM arch-base AS customizer
 
 #######################################################
 ARG DESKTOP
@@ -25,12 +58,7 @@ RUN --mount=type=bind,source=scripts,target=/run/droidspaces-scripts \
     --mount=type=bind,from=droidspaces-tui,target=/run/droidspaces-tui \
     bash /run/droidspaces-scripts/install-rootfs-tools.sh --tui-dir /run/droidspaces-tui
 
-RUN sed -i '/^#ParallelDownloads/s/^#//' /etc/pacman.conf && \
-    sed -i '/NoExtract.*locale/d' /etc/pacman.conf && \
-    sed -i '/NoExtract.*i18n/d' /etc/pacman.conf && \
-    pacman -Sy --noconfirm archlinux-keyring glibc && \
-    pacman -Su --noconfirm && \
-    pacman -S --noconfirm --needed \
+RUN pacman -S --noconfirm --needed \
     # 核心工具组件
     bash jq dialog util-linux coreutils diffutils file findutils grep sed gawk curl wget ca-certificates bash-completion dbus systemd pam fastfetch logrotate \
     # 用户请求的基础开发/编辑工具
@@ -59,6 +87,13 @@ RUN sed -i '/^#ParallelDownloads/s/^#//' /etc/pacman.conf && \
     if [ "$ENABLE_docker_ARG" = "true" ]; then \
         pacman -S --noconfirm --needed \
         docker docker-compose; \
+    fi
+
+# 在 Anland 和 Mesa 安装前满足旧 ABI 的 Pacman 依赖，系统库仍由发行版维护。
+RUN --mount=type=bind,from=libdisplay-info3,source=/packages,target=/run/arch-packages \
+    if [ -f /run/arch-packages/libdisplay-info3.pkg.tar.zst ] && \
+       ! pacman -T 'libdisplay-info.so=3-64' > /dev/null; then \
+        pacman -U --noconfirm /run/arch-packages/libdisplay-info3.pkg.tar.zst; \
     fi
 
 # 启用 Anland 时从固定滚动 GitHub Release 安装对应桌面的 ARM64 包。

@@ -1,0 +1,24 @@
+pkgname=libdisplay-info3
+pkgver=0.3.0
+pkgrel=1
+pkgdesc='EDID and DisplayID runtime library for consumers of ABI 3'
+arch=(aarch64 x86_64)
+url='https://gitlab.freedesktop.org/emersion/libdisplay-info'
+license=(MIT)
+depends=(glibc)
+makedepends=(hwdata meson ninja pkgconf)
+provides=('libdisplay-info.so=3-64')
+options=(!debug)
+source=("$url/-/releases/$pkgver/downloads/libdisplay-info-$pkgver.tar.xz")
+sha256sums=('6ae77cd937f9cf7d1321d35c116062c4911e8447010a6a713ac4286f7a9d5987')
+
+build() {
+    meson setup build "libdisplay-info-$pkgver" --buildtype=release
+    meson compile -C build display-info
+}
+
+package() {
+    install -Dm755 "build/libdisplay-info.so.$pkgver" "$pkgdir/usr/lib/libdisplay-info.so.$pkgver"
+    ln -s "libdisplay-info.so.$pkgver" "$pkgdir/usr/lib/libdisplay-info.so.3"
+    install -Dm644 "libdisplay-info-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

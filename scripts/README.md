@@ -8,7 +8,7 @@
 
 | 文件 | 运行位置 | 作用 |
 | --- | --- | --- |
-| `install-rootfs-tools.sh` | RootFS 构建环境 | 统一安装镜像内的命令、桌面 profile、TUI 来源记录及所选音频/合成器配置（含 `zygone-wayland` 镜像的 `/etc/pipewire/pipewire.conf.d/zygone.conf`，以及 `anland-wayland`/`zygone-wayland` 下 Niri 的默认 `default-config.kdl`）。 |
+| `install-rootfs-tools.sh` | RootFS 构建环境 | 统一安装镜像内的命令、桌面 profile、TUI 来源记录及所选音频/合成器配置（含所有桌面镜像的 `/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf`、`zygone-wayland` 镜像的 `/etc/pipewire/pipewire.conf.d/zygone.conf`、`gnome` + `zygone-wayland` 的 `zygone/mdk-touch-shim.c`，以及 `anland-wayland`/`zygone-wayland` 下 Niri 的默认 `default-config.kdl`）。 |
 | `install-desktop.sh`、`desktops/*.sh` | RootFS 构建环境 | 按稳定 slug 分发桌面 profile，并维护软件包集合和桌面专属环境变量。 |
 | `configure-desktop.sh` | RootFS 构建环境 | 写入桌面/显示后端配置，调用 profile 环境配置并按需安装统一自启动服务。 |
 | `configure-chrome.sh` | RootFS 构建环境 | 在所有支持 Chrome 的镜像中安装 Chrome；Wayland 后端（`anland-wayland` 与 `zygone-wayland`）镜像共用硬件加速启动包装器、`droidspaces-gbm` 和桌面入口覆写。仅在 `enable_chrome=true`（命令行 `-C true`）时由 Dockerfile 调用，设为 `false` 时整个脚本跳过，产物不含任何 Chrome 文件。 |
@@ -23,8 +23,9 @@
 | `bashrc.sh` | Linux 用户 shell | 提供 Docker 快捷命令、温度查看和 SSH 文件传输等辅助函数。 |
 | `start/desktop-session.service` | Linux 容器的 systemd | 通过统一入口自动启动所选桌面会话。 |
 | `binfmt/*` | Linux 容器的 systemd/内核 | 检查并挂载 `binfmt_misc`，为 QEMU 跨架构执行做准备。 |
+| `zygone/mdk-touch-shim.c` | RootFS 构建环境（编译后供容器运行） | GNOME 49/50 + `zygone-wayland` 下的 libei `LD_PRELOAD` 垫片源码，拦截 `mutter-devkit` 解绑触控能力，使其同时保持触控、指针与键盘输入。 |
 
-构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。KDE/KDE Mobile 镜像安装 PipeWire 实时权限规避配置；`anland-wayland` 与 `zygone-wayland` 镜像安装 WirePlumber 配置（Niri 镜像同时安装默认 `default-config.kdl`），其中 `zygone-wayland` 镜像额外安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`。
+构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。所有桌面镜像均安装 PipeWire 实时权限规避配置（`/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf`）；`anland-wayland` 与 `zygone-wayland` 镜像安装 WirePlumber 配置（Niri 镜像同时安装默认 `default-config.kdl`），其中 `zygone-wayland` 镜像额外安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`，GNOME 镜像还会安装 `/usr/local/share/droidspaces/zygone/mdk-touch-shim.c` 供构建阶段编译为 `/usr/local/lib/droidspaces/libmdk-touch-shim.so`。
 
 镜像内提供 `droidspaces-tui`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
 
@@ -154,7 +155,7 @@ sudo install-mesa --3  # CNB
 
 桌面翻译文件由 Dockerfile 统一配置：Fedora 写入 `%_install_langs all`，Debian/Ubuntu 取消 dpkg 的 locale `path-exclude`，Arch 移除 `NoExtract`。
 
-KDE/KDE Mobile profile 安装 `xdg-desktop-portal`、`xdg-desktop-portal-kde`，并将 `etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf` 安装到 `/etc/pipewire/client.conf.d/`。该配置设置 `rtportal.enabled = false`。相关问题见 [xdg-desktop-portal #2110](https://github.com/flatpak/xdg-desktop-portal/issues/2110) 和 [#2139](https://github.com/flatpak/xdg-desktop-portal/pull/2139)。
+所有桌面镜像均会将 `etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf` 安装到 `/etc/pipewire/client.conf.d/`，设置 `rtportal.enabled = false`（KDE/KDE Mobile profile 同时安装 `xdg-desktop-portal` 与 `xdg-desktop-portal-kde`），避免容器内缺少 RTKit 时 PipeWire 客户端因 `RLIMIT_RTTIME=0` 被内核终止。相关问题见 [xdg-desktop-portal #2110](https://github.com/flatpak/xdg-desktop-portal/issues/2110) 和 [#2139](https://github.com/flatpak/xdg-desktop-portal/pull/2139)。
 
 ## Anland KDE 安装器
 

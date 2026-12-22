@@ -8,7 +8,7 @@ This directory contains installers used while building the RootFS, maintenance t
 
 | File | Run in | Purpose |
 | --- | --- | --- |
-| `install-rootfs-tools.sh` | RootFS build environment | Installs the image's commands, desktop profiles, TUI provenance record, and selected audio/compositor configuration (including `/etc/pipewire/pipewire.conf.d/zygone.conf` for `zygone-wayland` images and Niri's `default-config.kdl` for both `anland-wayland` and `zygone-wayland`). |
+| `install-rootfs-tools.sh` | RootFS build environment | Installs the image's commands, desktop profiles, TUI provenance record, and selected audio/compositor configuration (including `/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf` for all desktop images, `/etc/pipewire/pipewire.conf.d/zygone.conf` for `zygone-wayland` images, `zygone/mdk-touch-shim.c` for `gnome` + `zygone-wayland`, and Niri's `default-config.kdl` for both `anland-wayland` and `zygone-wayland`). |
 | `install-desktop.sh`, `desktops/*.sh` | RootFS build environment | Dispatches stable desktop profile slugs and owns package sets and desktop-specific environment variables. |
 | `configure-desktop.sh` | RootFS build environment | Writes desktop/backend configuration, invokes profile environment setup, and optionally installs the common auto-start service. |
 | `configure-chrome.sh` | RootFS build environment | Installs Chrome in all supported images, then configures the shared Wayland hardware-acceleration wrapper, `droidspaces-gbm`, and desktop launcher overrides for `anland-wayland` and `zygone-wayland` images. Dockerfiles call it only when `enable_chrome=true` (CLI `-C true`); with `false` the whole step is skipped and no Chrome file is produced. |
@@ -23,8 +23,9 @@ This directory contains installers used while building the RootFS, maintenance t
 | `bashrc.sh` | Linux user shell | Adds Docker aliases, thermal helpers, and an SSH file-transfer helper. |
 | `start/desktop-session.service` | Linux container systemd | Starts the selected desktop session through one common entry point. |
 | `binfmt/*` | Linux container systemd/kernel | Checks and mounts `binfmt_misc` for QEMU cross-architecture execution. |
+| `zygone/mdk-touch-shim.c` | RootFS build environment (compiled for container runtime) | Source for the libei `LD_PRELOAD` shim used by GNOME 49/50 under `zygone-wayland` so `mutter-devkit` keeps touch, pointer, and keyboard bound simultaneously. |
 
-The build entry points run `sync-tui.sh` to fetch and extract `Gold-bug-tui.tar.gz`, then pass the extracted directory and `scripts/` as read-only BuildKit mounts to `install-rootfs-tools.sh`. The seven Anland entry points are retained, with shared functions installed under `/usr/local/lib/droidspaces/tui/`. KDE/KDE Mobile images include the PipeWire portal workaround config; `anland-wayland` and `zygone-wayland` images include the WirePlumber configuration (plus Niri's `default-config.kdl` on Niri images), and `zygone-wayland` images additionally install `/etc/pipewire/pipewire.conf.d/zygone.conf`.
+The build entry points run `sync-tui.sh` to fetch and extract `Gold-bug-tui.tar.gz`, then pass the extracted directory and `scripts/` as read-only BuildKit mounts to `install-rootfs-tools.sh`. The seven Anland entry points are retained, with shared functions installed under `/usr/local/lib/droidspaces/tui/`. All desktop images include the PipeWire portal workaround config (`/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf`); `anland-wayland` and `zygone-wayland` images include the WirePlumber configuration (plus Niri's `default-config.kdl` on Niri images), and `zygone-wayland` images additionally install `/etc/pipewire/pipewire.conf.d/zygone.conf` (plus `/usr/local/share/droidspaces/zygone/mdk-touch-shim.c` on GNOME images, compiled to `/usr/local/lib/droidspaces/libmdk-touch-shim.so` during build).
 
 Images provide `droidspaces-tui`, `droidspaces-gpu`, `droidspaces-video.sh`, `install-mesa`, `install-hangover-wine`, `install-winefonts`, `install-mission-center`, and the `install-anland-*` commands. Their features follow the release fetched during the build.
 
@@ -154,7 +155,7 @@ Profiles that require patched Wayland packages must also map to a package family
 
 Dockerfiles configure desktop translation files: Fedora writes `%_install_langs all`, Debian/Ubuntu disable the dpkg locale `path-exclude`, and Arch removes `NoExtract`.
 
-KDE/KDE Mobile profiles install `xdg-desktop-portal` and `xdg-desktop-portal-kde`, plus `etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf` under `/etc/pipewire/client.conf.d/`. This configuration sets `rtportal.enabled = false`. See [xdg-desktop-portal #2110](https://github.com/flatpak/xdg-desktop-portal/issues/2110) and [#2139](https://github.com/flatpak/xdg-desktop-portal/pull/2139) for related issues.
+All desktop images install `etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf` under `/etc/pipewire/client.conf.d/` (and KDE/KDE Mobile profiles install `xdg-desktop-portal` and `xdg-desktop-portal-kde`). This configuration sets `rtportal.enabled = false` to prevent PipeWire clients from receiving `RLIMIT_RTTIME=0` and `SIGKILL` when RTKit is unavailable. See [xdg-desktop-portal #2110](https://github.com/flatpak/xdg-desktop-portal/issues/2110) and [#2139](https://github.com/flatpak/xdg-desktop-portal/pull/2139) for related issues.
 
 ## Anland KDE Installer
 

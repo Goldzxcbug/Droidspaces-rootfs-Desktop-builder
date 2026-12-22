@@ -69,6 +69,7 @@ The `zygone-wayland` display backend runs stock Wayland desktops and compositors
 3. **Audio**: The image installs `/etc/pipewire/pipewire.conf.d/zygone.conf` so PipeWire routes output through `pipe-tunnel` to `/run/zygone/speaker`; PulseAudio is not needed.
 4. **Returning to Android and re-entering**: Use the Zygone menu/gesture to return to Android while keeping the desktop session alive, then run `zygone show` on the host to re-enter the desktop.
 5. **Scaling and orientation**: Adjust display scaling in the Zygone menu; do **not** rotate the screen inside KDE/GNOME display settings.
+6. **GNOME runtime mode**: GNOME 49/50 (Ubuntu 26, Fedora 43/44/45, Arch) launches via a systemd user drop-in with `gnome-shell --devkit` and preloads the `mutter-devkit` touch shim (`/usr/local/lib/droidspaces/libmdk-touch-shim.so`) so touch, pointer, and keyboard remain active simultaneously; Debian 13 (GNOME 48) uses a drop-in with `gnome-shell --nested --wayland`.
 
 ### Fcitx5 input method
 

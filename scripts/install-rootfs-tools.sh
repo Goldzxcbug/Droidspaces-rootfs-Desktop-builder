@@ -121,7 +121,7 @@ main() {
     ln -sfn -- droidspaces-tui "$DEST_ROOT/usr/local/bin/dstui"
     ln -sfn -- droidspaces-tui "$DEST_ROOT/usr/local/bin/ds-tui"
 
-    if [[ "$DESKTOP_NAME" == kde || "$DESKTOP_NAME" == kde-mobile ]]; then
+    if [[ "$DESKTOP_NAME" != none ]]; then
         install_file etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf \
             /etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf 0644
     fi
@@ -136,6 +136,10 @@ main() {
     if [[ "$BACKEND" == zygone-wayland ]]; then
         install_file etc/pipewire/pipewire.conf.d/zygone.conf \
             /etc/pipewire/pipewire.conf.d/zygone.conf 0644
+        if [[ "$DESKTOP_NAME" == gnome ]]; then
+            install_file zygone/mdk-touch-shim.c \
+                /usr/local/share/droidspaces/zygone/mdk-touch-shim.c 0644
+        fi
     fi
 }
 

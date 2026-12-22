@@ -50,13 +50,14 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: Display backend (Fedora 45 KDE, Arch KDE and KDE mobile/GNOME/Anland Next/Niri/Hyprland/Mango/Denial always use Anland Wayland)
+        description: Display backend (x11 auto-upgrades to anland-wayland on Wayland-only targets/desktops; zygone-wayland supports KDE/KDE mobile/GNOME on Debian-13/Ubuntu-26/Fedora-43..45/Arch, Niri on Fedora-43..45/Arch, and Hyprland on Arch)
         required: true
         type: choice
         default: x11
         options:
           - x11
           - anland-wayland
+          - zygone-wayland
       PulseAudio:
         description: PulseAudio forwarding
         required: true

@@ -24,7 +24,7 @@ username="${3:-${USERNAME:-}}"
 }
 
 case "$display_backend" in
-    x11|anland-wayland) ;;
+    x11|anland-wayland|zygone-wayland) ;;
     *)
         echo "无效的 Chrome 显示后端：$display_backend" >&2
         exit 1
@@ -138,7 +138,7 @@ install_chrome
     exit 1
 }
 
-[[ "$display_backend" == anland-wayland ]] || exit 0
+[[ "$display_backend" == anland-wayland || "$display_backend" == zygone-wayland ]] || exit 0
 
 # 原生构建 Chrome 专用兼容库；源码下载和构建包清理都在此子 shell 内完成。
 install_chrome_gbm() (

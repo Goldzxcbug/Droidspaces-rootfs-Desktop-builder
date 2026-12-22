@@ -226,6 +226,14 @@ jobs:
 
           for DESKTOP in "${DESKTOPS[@]}"; do
             if [ "$DESKTOP" = "none" ]; then
+              NORMALIZED_BACKEND="$(display_backend_normalize "$DISPLAY_BACKEND_INPUT")" || {
+                fail "无效的显示后端：$DISPLAY_BACKEND_INPUT" \
+                  "Invalid display backend: $DISPLAY_BACKEND_INPUT"
+              }
+              if [ "$NORMALIZED_BACKEND" = "zygone-wayland" ]; then
+                fail "桌面为 none 时不支持 zygone-wayland 显示后端。" \
+                  "'none' desktop does not support the zygone-wayland display backend."
+              fi
               DISPLAY_BACKEND="x11"
             elif [ "$DESKTOP" = "all-wayland" ]; then
               DISPLAY_BACKEND="anland-wayland"
@@ -257,11 +265,13 @@ jobs:
               esac
             fi
 
-            case "$TARGET:$DESKTOP" in
-              Fedora-45:kde|Arch:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)
-                DISPLAY_BACKEND="anland-wayland"
-                ;;
-            esac
+            if [ "$DISPLAY_BACKEND" = "x11" ]; then
+              case "$TARGET:$DESKTOP" in
+                Fedora-45:kde|Arch:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)
+                  DISPLAY_BACKEND="anland-wayland"
+                  ;;
+              esac
+            fi
 
             if [ "$DESKTOP" = "none" ] && [ "$DESKTOP_AUTOSTART" = "true" ]; then
               message "桌面环境为 none：自动关闭桌面开机自启动。" \
@@ -270,7 +280,7 @@ jobs:
             fi
 
             PULSE_AUDIO="$PULSEAUDIO_INPUT"
-            if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then
+            if [ "$DISPLAY_BACKEND" = "anland-wayland" ] || [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then
               PULSE_AUDIO="none"
             fi
 
@@ -296,6 +306,10 @@ jobs:
                   [ "$DESKTOP" != "none" ] || fail \
                     "all-wayland 需要选择一个桌面环境。" \
                     "all-wayland requires a desktop profile."
+                  if [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then
+                    fail "all-wayland 目标仅用于 Anland Wayland 官方发布；批量构建 zygone-wayland 请改用 build_target=all。" \
+                      "The all-wayland target is reserved for Anland Wayland releases; use build_target=all for zygone-wayland batch builds."
+                  fi
                   while IFS= read -r candidate; do
                     emit "$candidate" "$DESKTOP" "anland-wayland" "$DESKTOP_AUTOSTART" "none"
                   done < <(desktop_wayland_targets_json "$DESKTOP" | jq -r '.[]')
@@ -426,7 +440,7 @@ jobs:
       - name: ${{ inputs.ui_language == 'zh' && '上传构建产物' || 'Upload build artifacts' }}
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.template }}-${{ matrix.desktop }}-${{ inputs.asset_variant }}-rootfs
+          name: ${{ matrix.template }}-${{ matrix.desktop }}-${{ matrix.display_backend }}-${{ inputs.asset_variant }}-rootfs
           path: "*.tar.xz"
           retention-days: 1
 
@@ -496,7 +510,7 @@ jobs:
           - **显示后端**：$DISPLAY_BACKEND
           - Wayland 软件包仓库：$WAYLAND_PACKAGE_REPOSITORY
           - PulseAudio 音频转发：$PULSE_AUDIO
-          - Anland 音频说明：Wayland 模式使用 Anland 应用内置音频，无需 PulseAudio
+          - Wayland 音频说明：Anland Wayland 使用 Anland 应用内置音频，Zygone 通过 PipeWire pipe-tunnel 输出至 \`/run/zygone/speaker\`，两者均无需 PulseAudio
           - 移除 Ubuntu Snap：$ENABLE_NOSNAP
           - systemd 257 旧内核兼容：$ENABLE_SYSTEMD257
           - 安装 Google Chrome：$ENABLE_CHROME
@@ -523,7 +537,7 @@ jobs:
           - **Display backend**: $DISPLAY_BACKEND
           - Wayland package repository: $WAYLAND_PACKAGE_REPOSITORY
           - PulseAudio Audio Forwarding: $PULSE_AUDIO
-          - Anland audio note: Wayland mode uses the built-in Anland app audio, so PulseAudio is not needed
+          - Wayland audio note: Anland Wayland uses built-in Anland app audio and Zygone routes audio via PipeWire pipe-tunnel to \`/run/zygone/speaker\`; neither requires PulseAudio
           - nosnap: $ENABLE_NOSNAP
           - systemd 257 old-kernel compatibility: $ENABLE_SYSTEMD257
           - Google Chrome: $ENABLE_CHROME

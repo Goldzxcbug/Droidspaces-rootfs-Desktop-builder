@@ -14,18 +14,29 @@ configure_environment() {
         XDG_CURRENT_DESKTOP=GNOME
         XDG_SESSION_DESKTOP=gnome
         GNOME_SHELL_SESSION_MODE=gnome
-        WAYLAND_DISPLAY=wayland-anland
-        GNOME_WAYLAND_DISPLAY=wayland-anland
-        QT_QPA_PLATFORM=wayland
-        ANLAND=1
-        ANLAND_SOCKET=/run/display.sock
-        ANLAND_DRM_DEVICE=/dev/dri/renderD128
     )
 
-    [[ "$backend" == anland-wayland ]] || {
-        echo "GNOME 显示后端无效：$backend" >&2
-        return 1
-    }
+    case "$backend" in
+        anland-wayland)
+            assignments+=(
+                WAYLAND_DISPLAY=wayland-anland
+                GNOME_WAYLAND_DISPLAY=wayland-anland
+                QT_QPA_PLATFORM=wayland
+                ANLAND=1
+                ANLAND_SOCKET=/run/display.sock
+                ANLAND_DRM_DEVICE=/dev/dri/renderD128
+            )
+            ;;
+        zygone-wayland)
+            assignments+=(
+                'QT_QPA_PLATFORM="wayland;xcb"'
+            )
+            ;;
+        *)
+            echo "GNOME 显示后端无效：$backend" >&2
+            return 1
+            ;;
+    esac
 
     touch "$environment_file"
     for assignment in "${assignments[@]}"; do

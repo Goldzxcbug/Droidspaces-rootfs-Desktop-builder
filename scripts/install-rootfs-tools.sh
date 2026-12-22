@@ -125,13 +125,17 @@ main() {
         install_file etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf \
             /etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf 0644
     fi
-    if [[ "$BACKEND" == anland-wayland ]]; then
+    if [[ "$BACKEND" == anland-wayland || "$BACKEND" == zygone-wayland ]]; then
         install_file etc/wireplumber/wireplumber.conf.d/Anland-Audio.conf \
             /etc/wireplumber/wireplumber.conf.d/Anland-Audio.conf 0644
         if [[ "$DESKTOP_NAME" == niri ]]; then
             install_file etc/niri/default-config.kdl \
                 /usr/local/share/droidspaces/niri/default-config.kdl 0644
         fi
+    fi
+    if [[ "$BACKEND" == zygone-wayland ]]; then
+        install_file etc/pipewire/pipewire.conf.d/zygone.conf \
+            /etc/pipewire/pipewire.conf.d/zygone.conf 0644
     fi
 }
 

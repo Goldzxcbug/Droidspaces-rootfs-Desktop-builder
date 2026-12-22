@@ -8,11 +8,11 @@
 
 | 文件 | 运行位置 | 作用 |
 | --- | --- | --- |
-| `install-rootfs-tools.sh` | RootFS 构建环境 | 统一安装镜像内的命令、桌面 profile、TUI 来源记录及所选音频配置。 |
+| `install-rootfs-tools.sh` | RootFS 构建环境 | 统一安装镜像内的命令、桌面 profile、TUI 来源记录及所选音频/合成器配置（含 `zygone-wayland` 镜像的 `/etc/pipewire/pipewire.conf.d/zygone.conf`，以及 `anland-wayland`/`zygone-wayland` 下 Niri 的默认 `default-config.kdl`）。 |
 | `install-desktop.sh`、`desktops/*.sh` | RootFS 构建环境 | 按稳定 slug 分发桌面 profile，并维护软件包集合和桌面专属环境变量。 |
 | `configure-desktop.sh` | RootFS 构建环境 | 写入桌面/显示后端配置，调用 profile 环境配置并按需安装统一自启动服务。 |
-| `configure-chrome.sh` | RootFS 构建环境 | 在所有支持 Chrome 的镜像中安装 Chrome；Anland Wayland 镜像额外配置硬件加速启动参数和桌面入口。仅在 `enable_chrome=true`（命令行 `-C true`）时由 Dockerfile 调用，设为 `false` 时整个脚本跳过，产物不含任何 Chrome 文件。 |
-| `start-desktop-session.sh` | Linux 容器 | 根据 `/etc/droidspaces-desktop.conf` 启动实际桌面会话。 |
+| `configure-chrome.sh` | RootFS 构建环境 | 在所有支持 Chrome 的镜像中安装 Chrome；Wayland 后端（`anland-wayland` 与 `zygone-wayland`）镜像共用硬件加速启动包装器、`droidspaces-gbm` 和桌面入口覆写。仅在 `enable_chrome=true`（命令行 `-C true`）时由 Dockerfile 调用，设为 `false` 时整个脚本跳过，产物不含任何 Chrome 文件。 |
+| `start-desktop-session.sh` | Linux 容器 | 根据 `/etc/droidspaces-desktop.conf` 启动实际桌面会话；`zygone-wayland` 后端支持 `kde`、`kde-mobile`、`gnome`、`niri`、`hyprland`，并自动等待 `/run/zygone/wayland-0` 就绪及加载 `/run/zygone/env`。 |
 | `install-anland-desktop.sh` | RootFS 构建环境 | 根据桌面 slug 分发到 KDE、GNOME、Niri、Hyprland、Mango、Denial 或 Anland Next 安装器。 |
 | `lib/anland-build.sh` | RootFS 构建宿主 | 为 native/QEMU 构建统一解析 Anland 包族、Release tag 和 revision。 |
 | `sync-tui.sh` | 开发与构建环境 | 从 `Gold-bug-tui` Release 下载并解压 TUI 压缩包，校验清单、摘要、大小、归档结构和脚本语法。 |
@@ -24,7 +24,7 @@
 | `start/desktop-session.service` | Linux 容器的 systemd | 通过统一入口自动启动所选桌面会话。 |
 | `binfmt/*` | Linux 容器的 systemd/内核 | 检查并挂载 `binfmt_misc`，为 QEMU 跨架构执行做准备。 |
 
-构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。KDE/KDE Mobile 镜像安装 PipeWire 配置；Anland Wayland 镜像安装 WirePlumber 配置。
+构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。KDE/KDE Mobile 镜像安装 PipeWire 实时权限规避配置；`anland-wayland` 与 `zygone-wayland` 镜像安装 WirePlumber 配置（Niri 镜像同时安装默认 `default-config.kdl`），其中 `zygone-wayland` 镜像额外安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`。
 
 镜像内提供 `droidspaces-tui`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
 

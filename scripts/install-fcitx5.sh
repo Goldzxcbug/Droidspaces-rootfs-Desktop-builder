@@ -22,7 +22,7 @@ install_packages() {
             # KWin provides native Wayland input while Fedora's fcitx5-qt6
             # rebuild catches up with an exact qt6-qtbase version requirement.
             case "${DISPLAY_BACKEND:-}:${DESKTOP:-}" in
-                anland-wayland:kde|anland-wayland:kde-mobile) optional_qt6=true ;;
+                anland-wayland:kde|anland-wayland:kde-mobile|zygone-wayland:kde|zygone-wayland:kde-mobile) optional_qt6=true ;;
                 *) set -- "$@" fcitx5-qt6 fcitx5-configtool ;;
             esac
             ;;
@@ -118,7 +118,7 @@ configure_session() {
     touch "$environment"
     sed -Ei '/^# BEGIN droidspaces-fcitx5$/,/^# END droidspaces-fcitx5$/d
         /^(XMODIFIERS=@im=fcitx5|GTK_IM_MODULE=fcitx5|QT_IM_MODULE=fcitx5|SDL_IM_MODULE=fcitx5|GLFW_IM_MODULE=fcitx)$/d' "$environment"
-    if [ "$backend" = anland-wayland ]; then
+    if [ "$backend" = anland-wayland ] || [ "$backend" = zygone-wayland ]; then
         sed -i 's/^QT_QPA_PLATFORM=wayland$/QT_QPA_PLATFORM="wayland;xcb"/' "$environment"
     fi
     {
@@ -134,7 +134,7 @@ configure_session() {
 
     launch='/usr/bin/fcitx5 -d --replace'
     autostart_command=$launch
-    if [ "$backend" = anland-wayland ]; then
+    if [ "$backend" = anland-wayland ] || [ "$backend" = zygone-wayland ]; then
         # GTK uses these settings on X11 and prefers text-input on Wayland.
         touch "$home/.gtkrc-2.0"
         if ! grep -Eq '^[[:space:]]*gtk-im-module[[:space:]]*=' "$home/.gtkrc-2.0"; then
@@ -176,7 +176,7 @@ EOF
                 ;;
             niri)
                 defaults=/usr/local/share/droidspaces/niri/default-config.kdl
-                for template in /etc/niri/config.kdl /usr/share/doc/niri-anland/default-config.kdl; do
+                for template in /etc/niri/config.kdl /usr/share/doc/niri/default-config.kdl /usr/share/doc/niri-anland/default-config.kdl; do
                     if [ -s "$rootfs$template" ]; then
                         defaults=$template
                         break
@@ -274,7 +274,7 @@ case "${1:-}" in
         ;;
     configure)
         [ "$#" -eq 5 ] || die 'usage: install-fcitx5 configure DESKTOP BACKEND USER CHINESE'
-        case "$3" in x11|anland-wayland) ;; *) die "unsupported display backend: $3" ;; esac
+        case "$3" in x11|anland-wayland|zygone-wayland) ;; *) die "unsupported display backend: $3" ;; esac
         configure_session "$2" "$3" "$4" "$5"
         ;;
     *) die 'expected install or configure' ;;

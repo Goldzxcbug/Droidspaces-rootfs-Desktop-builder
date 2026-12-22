@@ -133,10 +133,15 @@ RUN /usr/local/sbin/install-droidspaces-usb-manager --user "${USERNAME}"
 # 初始化环境变量文件；桌面专属变量由对应 profile 管理。
 RUN : > /etc/environment
 
-RUN if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
-        echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment; \
-        echo "GALLIUM_DRIVER=kgsl" >> /etc/environment; \
-        echo "FD_FORCE_KGSL=1" >> /etc/environment; \
+RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
+        if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
+            echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment; \
+            echo "GALLIUM_DRIVER=kgsl" >> /etc/environment; \
+            echo "FD_FORCE_KGSL=1" >> /etc/environment; \
+        elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then \
+            echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment; \
+            echo "FD_FORCE_KGSL=1" >> /etc/environment; \
+        fi; \
     fi
 
 # 音频选择
@@ -151,7 +156,7 @@ COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
     set -e
 
-    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" != "anland-wayland" ] ; then
+    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" = "x11" ] ; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform

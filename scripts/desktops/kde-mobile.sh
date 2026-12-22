@@ -10,21 +10,32 @@ configure_environment() {
     local -a assignments=(
         XDG_SESSION_CLASS=user
         XCURSOR_SIZE=48
-        WAYLAND_DISPLAY=wayland-0
-        QT_QPA_PLATFORM=wayland
-        ANLAND=1
-        ANLAND_SOCKET=/run/display.sock
-        ANLAND_DRM_DEVICE=/dev/dri/renderD128
-        ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
     )
 
-    [[ "$backend" == anland-wayland ]] || {
-        echo "KDE mobile 显示后端无效：$backend" >&2
-        return 1
-    }
-    case "$ID" in
-        arch|archarm|archlinux)
-            assignments+=(XWAYLAND_GBM_DEVICE=/dev/dri/renderD128)
+    case "$backend" in
+        anland-wayland)
+            assignments+=(
+                WAYLAND_DISPLAY=wayland-0
+                QT_QPA_PLATFORM=wayland
+                ANLAND=1
+                ANLAND_SOCKET=/run/display.sock
+                ANLAND_DRM_DEVICE=/dev/dri/renderD128
+                ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
+            )
+            case "$ID" in
+                arch|archarm|archlinux)
+                    assignments+=(XWAYLAND_GBM_DEVICE=/dev/dri/renderD128)
+                    ;;
+            esac
+            ;;
+        zygone-wayland)
+            assignments+=(
+                'QT_QPA_PLATFORM="wayland;xcb"'
+            )
+            ;;
+        *)
+            echo "KDE mobile 显示后端无效：$backend" >&2
+            return 1
             ;;
     esac
 
@@ -39,7 +50,7 @@ install_apt() {
     case "$ID:$VERSION_ID" in
         debian:13)
             apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji wayland-utils xserver-xorg dbus-user-session \
+                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji wayland-utils xwayland xserver-xorg dbus-user-session \
                 plasma-nano plasma-mobile plasma-mobile-phone maliit-keyboard maliit-framework \
                 kwin-wayland pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower pulseaudio-utils \
                 konsole dolphin kate kinfocenter mesa-utils vulkan-tools \
@@ -53,7 +64,7 @@ install_apt() {
             ;;
         ubuntu:26.04)
             apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji wayland-utils xserver-xorg dbus-user-session \
+                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji wayland-utils xwayland xserver-xorg dbus-user-session \
                 plasma-nano plasma-mobile plasma-mobile-phone maliit-keyboard maliit-framework maliit-server-qt6 \
                 kwin-wayland pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower pulseaudio-utils \
                 konsole dolphin kate kinfocenter mesa-utils vulkan-tools \
@@ -80,7 +91,7 @@ install_fedora() {
     esac
 
     dnf install -y --setopt=install_weak_deps=False \
-        dbus-x11 xrandr xset xrdb xhost google-noto-cjk-fonts google-noto-emoji-color-fonts xorg-x11-server-Xorg wayland-utils \
+        dbus-x11 xrandr xset xrdb xhost google-noto-cjk-fonts google-noto-emoji-color-fonts xorg-x11-server-Xorg xorg-x11-server-Xwayland wayland-utils \
         plasma-nano plasma-mobile maliit-keyboard maliit-framework \
         kwin pipewire pipewire-alsa pipewire-pulseaudio wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower pulseaudio-utils \
         konsole dolphin kate kinfocenter glx-utils vulkan-tools \
@@ -96,7 +107,7 @@ install_arch() {
     pacman -S --noconfirm --needed \
         xorg-xrandr noto-fonts-cjk noto-fonts-emoji plasma-desktop plasma-workspace \
         plasma-mobile plasma-settings plasma-camera plasma-keyboard plasma-nano \
-        kwin qt6-wayland qt6-svg qt6-virtualkeyboard wayland-utils xorg-server \
+        kwin qt6-wayland qt6-svg qt6-virtualkeyboard wayland-utils xorg-xwayland xorg-server \
         pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil plasma-pa upower \
         kscreen ark konsole qmlkonsole dolphin kate kinfocenter mesa-utils libpulse vulkan-tools \
         aha clinfo dmidecode kfind filelight glmark2 vkmark \

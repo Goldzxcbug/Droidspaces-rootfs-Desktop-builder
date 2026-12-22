@@ -13,23 +13,34 @@ configure_environment() {
     local -a assignments=(
         XDG_SESSION_CLASS=user
         XDG_SESSION_TYPE=wayland
-        QT_QPA_PLATFORM=wayland
-        ANLAND=1
-        ANLAND_PRESENT_BACKEND=legacy
-        ANLAND_SOCKET=/run/display.sock
-        ANLAND_DRM_DEVICE=/dev/dri/renderD128
-        ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
-        XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
-        MESA_LOADER_DRIVER_OVERRIDE=kgsl
-        GALLIUM_DRIVER=kgsl
-        FD_FORCE_KGSL=1
-        MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
     )
 
-    [[ "$backend" == anland-wayland ]] || {
-        echo "$desktop 显示后端无效：$backend" >&2
-        return 1
-    }
+    case "$backend" in
+        anland-wayland)
+            assignments+=(
+                QT_QPA_PLATFORM=wayland
+                ANLAND=1
+                ANLAND_PRESENT_BACKEND=legacy
+                ANLAND_SOCKET=/run/display.sock
+                ANLAND_DRM_DEVICE=/dev/dri/renderD128
+                ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
+                XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
+                MESA_LOADER_DRIVER_OVERRIDE=kgsl
+                GALLIUM_DRIVER=kgsl
+                FD_FORCE_KGSL=1
+                MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+            )
+            ;;
+        zygone-wayland)
+            assignments+=(
+                'QT_QPA_PLATFORM="wayland;xcb"'
+            )
+            ;;
+        *)
+            echo "$desktop 显示后端无效：$backend" >&2
+            return 1
+            ;;
+    esac
     assignments+=("XDG_CURRENT_DESKTOP=$xdg_desktop" "XDG_SESSION_DESKTOP=$xdg_desktop")
     touch "$environment_file"
     for assignment in "${assignments[@]}"; do
@@ -57,20 +68,29 @@ install_minimal_fedora() {
 }
 
 install_minimal_arch() {
-    pacman -S --noconfirm --needed \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        kitty dolphin hyprlauncher brightnessctl playerctl \
-        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower \
-        mesa-utils vulkan-tools wayland-utils xdg-user-dirs \
+    local -a packages=(
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        kitty dolphin hyprlauncher brightnessctl playerctl
+        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower
+        mesa-utils vulkan-tools wayland-utils xdg-user-dirs
         noto-fonts noto-fonts-cjk noto-fonts-emoji
+    )
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(hyprland xdg-desktop-portal-hyprland xorg-xwayland)
+    fi
+    pacman -S --noconfirm --needed "${packages[@]}"
 }
 
 install_profile() {
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland && ! "$ID" =~ ^(arch|archarm|archlinux)$ ]]; then
+        echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
+        return 1
+    fi
     case "$ID:${VERSION_ID:-}" in
         debian:13*|ubuntu:26.04*) install_minimal_deb ;;
         fedora:43*|fedora:44*|fedora:45*) install_minimal_fedora ;;
         arch:*|archarm:*|archlinux:*) install_minimal_arch ;;
-        *) echo "$desktop 不支持当前发行版：$ID $VERSION_ID" >&2; return 1 ;;
+        *) echo "$desktop 不支持当前发行版：$ID ${VERSION_ID:-}" >&2; return 1 ;;
     esac
 }
 

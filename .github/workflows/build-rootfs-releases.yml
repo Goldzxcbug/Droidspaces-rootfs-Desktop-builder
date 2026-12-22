@@ -50,13 +50,14 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: 显示后端（Fedora 45 与 Arch 的 KDE、KDE mobile/GNOME/Anland Next/Niri/Hyprland/Mango/Denial 固定使用 Anland Wayland）
+        description: 显示后端（x11 在仅支持 Wayland 的目标/桌面会自动升级为 anland-wayland；zygone-wayland 支持 Debian-13/Ubuntu-26/Fedora-43~45/Arch 的 KDE、KDE mobile、GNOME，Fedora-43~45/Arch 的 Niri，以及 Arch 的 Hyprland）
         required: true
         type: choice
         default: anland-wayland
         options:
           - x11
           - anland-wayland
+          - zygone-wayland
       PulseAudio:
         description: PulseAudio 音频转发
         required: true

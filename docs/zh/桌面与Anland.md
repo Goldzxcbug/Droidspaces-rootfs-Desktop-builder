@@ -9,12 +9,14 @@
 | 桌面与后端 | 手动启动命令 |
 | --- | --- |
 | KDE + X11（Fedora 45 与 Arch 不支持） | `DISPLAY=:5 startplasma-x11` |
-| KDE + Anland Wayland | `startplasma-wayland` |
-| KDE Mobile + Anland Wayland | `startplasmamobile` |
-| GNOME + Anland Wayland | `gnome-session --session=gnome` |
+| KDE + Anland Wayland / Zygone | `startplasma-wayland` |
+| KDE Mobile + Anland Wayland / Zygone | `startplasmamobile` |
+| GNOME + Anland Wayland / Zygone | `gnome-session --session=gnome` |
 | Anland Next | `/usr/bin/anland-session` |
-| Niri | `/usr/bin/niri-anland` |
-| Hyprland | `/usr/bin/hyprland-anland` |
+| Niri + Anland Wayland | `/usr/bin/niri-anland` |
+| Niri + Zygone（Fedora 43/44/45、Arch） | `start-desktop-session` |
+| Hyprland + Anland Wayland | `/usr/bin/hyprland-anland` |
+| Hyprland + Zygone（Arch） | `start-desktop-session` |
 | Mango | `/usr/bin/mango-anland` |
 | Denial | `/usr/bin/denial-anland` |
 
@@ -30,7 +32,7 @@ startplasma-x11
 
 ### Wayland 和 Anland 宿主端配置
 
-Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 45 与 Arch 的 KDE 仅使用 Anland Wayland；KDE 使用 patched KWin/Xwayland，GNOME 使用 patched Mutter。GNOME 在这些发行版上安装完整桌面和基础应用。Niri、Hyprland、Mango、Denial 提供轻量会话、终端、XDG portal、音频和字体，用户可自行添加桌面应用。它们的 ARM64 包由 [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) 发布，RootFS 构建时从对应 Release 安装。
+Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 45 与 Arch 的 KDE 仅支持 Wayland（Anland Wayland 或 Zygone Wayland）；在 Anland Wayland 下，KDE 使用 patched KWin/Xwayland，GNOME 使用 patched Mutter。GNOME 在这些发行版上安装完整桌面和基础应用。Niri、Hyprland、Mango、Denial 提供轻量会话、终端、XDG portal、音频和字体，用户可自行添加桌面应用。它们的 ARM64 包由 [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) 发布，RootFS 构建时从对应 Release 安装。
 
 在 Android 设备上完成以下准备：
 
@@ -46,6 +48,27 @@ Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 
    ```
 
 启动容器并以普通用户登录。KDE 可手动运行 `startplasma-wayland`；KDE Mobile 使用 `startplasmamobile`；GNOME 使用 `gnome-session --session=gnome`。
+
+### Zygone 宿主端配置与使用
+
+`zygone-wayland` 显示后端直接运行发行版官方 ARM64 软件源中的原版 Wayland 桌面与合成器（不引入第三方 COPR/AUR，也无需安装 Anland 补丁包）：
+
+- `KDE`、`KDE mobile`、`GNOME`：支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。
+- `Niri`：支持 Fedora 43/44/45 和 Arch（官方源 `niri` + `xwayland-satellite` 及默认 `config.kdl`）。
+- `Hyprland`：支持 Arch（官方 `extra` 源 `hyprland` + `xdg-desktop-portal-hyprland` + `xorg-xwayland`）。
+- Debian 13 / Ubuntu 26 官方 apt 源不含 `niri`/`hyprland`，Fedora 43–45 官方源已无 `hyprland`，因此这些组合保持不支持。
+
+1. **宿主机准备**：在 Android 设备上安装 Zygone 的 KernelSU / Magisk 模块（`v1.3.0+`），确保宿主机常驻守护进程 `zygone daemon` 正在运行，并通过 `zygone check` 检查环境就绪。
+2. **容器挂载与推荐配置**：Zygone RootFS 归档内置的 `container.config` 已自动配置 `enable_anland=0`、`enable_termux_x11=0`、`enable_pulseaudio=0` 以及绑定挂载：
+
+   ```text
+   /data/local/zygone/guest:/run/zygone
+   ```
+
+   如果手动配置容器，请确保添加该绑定挂载，并保持 Termux:X11 和 Anland 关闭。开机自启动时，`start-desktop-session` 会自动等待 `/run/zygone/wayland-0` 就绪并加载 `/run/zygone/env`。
+3. **音频**：镜像自动安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`，通过 PipeWire `pipe-tunnel` 将音频直接输出到 `/run/zygone/speaker`，无需启用 PulseAudio。
+4. **返回 Android 与重新进入**：可通过 Zygone 菜单/手势随时返回 Android，桌面会话会在后台继续运行；需要切回桌面时，在宿主机执行 `zygone show`（或从 Zygone 入口重新打开）。
+5. **缩放与屏幕方向**：请在 Zygone 菜单中调整显示缩放比例；**不要**在 KDE/GNOME 桌面内部旋转屏幕方向，以免与宿主机方向同步冲突。
 
 ### Fcitx5 输入法
 

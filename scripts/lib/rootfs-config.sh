@@ -10,6 +10,7 @@ write_rootfs_config() {
     case "$backend" in
         anland-wayland) anland=1 ;;
         x11) x11=1 ;;
+        zygone-wayland) ;;
         *) return 1 ;;
     esac
     case "$audio" in socket|tcp|none) ;; *) return 1 ;; esac
@@ -31,6 +32,9 @@ write_rootfs_config() {
         fi
         if [[ "$desktop" == anland-next ]]; then
             printf '%s\n' 'bind_mounts=/data/local/tmp/awl:/run/anland'
+        fi
+        if [[ "$backend" == zygone-wayland ]]; then
+            printf '%s\n' 'bind_mounts=/data/local/zygone/guest:/run/zygone'
         fi
     } > "$output"
 }

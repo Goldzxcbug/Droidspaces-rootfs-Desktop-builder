@@ -77,7 +77,7 @@ EOF
 }
 
 [[ "$desktop" =~ ^(none|[a-z][a-z0-9-]*)$ ]] || { echo "无效的桌面：$desktop" >&2; exit 1; }
-case "$backend" in x11|anland-wayland) ;; *) echo "无效的显示后端：$backend" >&2; exit 1 ;; esac
+case "$backend" in x11|anland-wayland|zygone-wayland) ;; *) echo "无效的显示后端：$backend" >&2; exit 1 ;; esac
 case "$autostart" in true|false) ;; *) echo "无效的桌面自启动值：$autostart" >&2; exit 1 ;; esac
 [[ -n "$username" ]] || { echo "必须指定桌面用户名" >&2; exit 1; }
 
@@ -86,14 +86,14 @@ if [[ "$desktop" == none && "$backend" != x11 ]]; then
     exit 1
 fi
 if [[ "$desktop" == kde && "$backend" == x11 && "$ID" =~ ^(arch|archarm|archlinux)$ ]]; then
-    echo "Arch Linux 不支持 KDE X11；请使用 Anland Wayland。" >&2
+    echo "Arch Linux 不支持 KDE X11；请使用 Anland Wayland 或 Zygone。" >&2
     exit 1
 fi
-if [[ "$desktop" == kde-mobile && "$backend" != anland-wayland ]]; then
+if [[ "$desktop" == kde-mobile && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
-if [[ "$desktop" == gnome && "$backend" != anland-wayland ]]; then
+if [[ "$desktop" == gnome && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
@@ -101,7 +101,27 @@ if [[ "$desktop" == anland-next && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
-if [[ "$desktop" =~ ^(niri|hyprland|mango|denial)$ && "$backend" != anland-wayland ]]; then
+if [[ "$desktop" == niri ]]; then
+    if [[ "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
+        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
+        exit 1
+    fi
+    if [[ "$backend" == zygone-wayland && ! "${ID:-}" =~ ^(fedora|arch|archarm|archlinux)$ ]]; then
+        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
+        exit 1
+    fi
+fi
+if [[ "$desktop" == hyprland ]]; then
+    if [[ "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
+        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
+        exit 1
+    fi
+    if [[ "$backend" == zygone-wayland && ! "${ID:-}" =~ ^(arch|archarm|archlinux)$ ]]; then
+        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
+        exit 1
+    fi
+fi
+if [[ "$desktop" =~ ^(mango|denial)$ && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
@@ -123,12 +143,21 @@ if [[ "$desktop" == anland-next ]]; then
     configure_anland_next_runtime
 fi
 
-if [[ "$desktop" == kde && ! -e "$rootfs/home/$username/.config/kwinrc" ]]; then
+if [[ "$desktop" == kde && "$backend" == x11 && ! -e "$rootfs/home/$username/.config/kwinrc" ]]; then
     install -d -m 0755 "$rootfs/home/$username/.config"
     cat > "$rootfs/home/$username/.config/kwinrc" <<'EOF'
 [Compositing]
 Enabled=false
 EOF
+fi
+
+if [[ "$desktop" == niri && "$backend" == zygone-wayland && ! -e "$rootfs/home/$username/.config/niri/config.kdl" ]]; then
+    for niri_template in /etc/niri/config.kdl /usr/local/share/droidspaces/niri/default-config.kdl; do
+        if [[ -s "$rootfs$niri_template" ]]; then
+            install -Dm0644 "$rootfs$niri_template" "$rootfs/home/$username/.config/niri/config.kdl"
+            break
+        fi
+    done
 fi
 
 if [[ "${ENABLE_srf_ARG:-false}" == true ]]; then

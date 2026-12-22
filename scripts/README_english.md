@@ -8,11 +8,11 @@ This directory contains installers used while building the RootFS, maintenance t
 
 | File | Run in | Purpose |
 | --- | --- | --- |
-| `install-rootfs-tools.sh` | RootFS build environment | Installs the image's commands, desktop profiles, TUI provenance record, and selected audio configuration. |
+| `install-rootfs-tools.sh` | RootFS build environment | Installs the image's commands, desktop profiles, TUI provenance record, and selected audio/compositor configuration (including `/etc/pipewire/pipewire.conf.d/zygone.conf` for `zygone-wayland` images and Niri's `default-config.kdl` for both `anland-wayland` and `zygone-wayland`). |
 | `install-desktop.sh`, `desktops/*.sh` | RootFS build environment | Dispatches stable desktop profile slugs and owns package sets and desktop-specific environment variables. |
 | `configure-desktop.sh` | RootFS build environment | Writes desktop/backend configuration, invokes profile environment setup, and optionally installs the common auto-start service. |
-| `configure-chrome.sh` | RootFS build environment | Installs Chrome in all supported images, then configures hardware-acceleration flags and desktop launchers for Anland Wayland images. Dockerfiles call it only when `enable_chrome=true` (CLI `-C true`); with `false` the whole step is skipped and no Chrome file is produced. |
-| `start-desktop-session.sh` | Linux container | Starts the selected session from `/etc/droidspaces-desktop.conf`. |
+| `configure-chrome.sh` | RootFS build environment | Installs Chrome in all supported images, then configures the shared Wayland hardware-acceleration wrapper, `droidspaces-gbm`, and desktop launcher overrides for `anland-wayland` and `zygone-wayland` images. Dockerfiles call it only when `enable_chrome=true` (CLI `-C true`); with `false` the whole step is skipped and no Chrome file is produced. |
+| `start-desktop-session.sh` | Linux container | Starts the selected session from `/etc/droidspaces-desktop.conf`; under `zygone-wayland`, supports `kde`, `kde-mobile`, `gnome`, `niri`, and `hyprland`, waiting for `/run/zygone/wayland-0` and sourcing `/run/zygone/env`. |
 | `install-anland-desktop.sh` | RootFS build environment | Dispatches a desktop slug to KDE, GNOME, Niri, Hyprland, Mango, Denial, or Anland Next. |
 | `lib/anland-build.sh` | RootFS build host | Resolves the Anland package family, Release tag, and revision for native/QEMU builds. |
 | `sync-tui.sh` | Development and build environment | Downloads and extracts the TUI archive from the `Gold-bug-tui` Release and checks manifests, digests, sizes, archive structure, and script syntax. |
@@ -24,7 +24,7 @@ This directory contains installers used while building the RootFS, maintenance t
 | `start/desktop-session.service` | Linux container systemd | Starts the selected desktop session through one common entry point. |
 | `binfmt/*` | Linux container systemd/kernel | Checks and mounts `binfmt_misc` for QEMU cross-architecture execution. |
 
-The build entry points run `sync-tui.sh` to fetch and extract `Gold-bug-tui.tar.gz`, then pass the extracted directory and `scripts/` as read-only BuildKit mounts to `install-rootfs-tools.sh`. The seven Anland entry points are retained, with shared functions installed under `/usr/local/lib/droidspaces/tui/`. KDE/KDE Mobile images include the PipeWire configuration; Anland Wayland images include the WirePlumber configuration.
+The build entry points run `sync-tui.sh` to fetch and extract `Gold-bug-tui.tar.gz`, then pass the extracted directory and `scripts/` as read-only BuildKit mounts to `install-rootfs-tools.sh`. The seven Anland entry points are retained, with shared functions installed under `/usr/local/lib/droidspaces/tui/`. KDE/KDE Mobile images include the PipeWire portal workaround config; `anland-wayland` and `zygone-wayland` images include the WirePlumber configuration (plus Niri's `default-config.kdl` on Niri images), and `zygone-wayland` images additionally install `/etc/pipewire/pipewire.conf.d/zygone.conf`.
 
 Images provide `droidspaces-tui`, `droidspaces-gpu`, `droidspaces-video.sh`, `install-mesa`, `install-hangover-wine`, `install-winefonts`, `install-mission-center`, and the `install-anland-*` commands. Their features follow the release fetched during the build.
 

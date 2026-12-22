@@ -168,10 +168,15 @@ RUN if [ "$PulseAudio" = "socket" ]; then \
         echo "PULSE_SERVER=tcp:127.0.0.1:4713" >> /etc/environment; \
     fi
 
-RUN if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
-        echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment; \
-        echo 'GALLIUM_DRIVER=kgsl' >> /etc/environment; \
-        echo 'FD_FORCE_KGSL=1' >> /etc/environment; \
+RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
+        if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
+            echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment; \
+            echo 'GALLIUM_DRIVER=kgsl' >> /etc/environment; \
+            echo 'FD_FORCE_KGSL=1' >> /etc/environment; \
+        elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then \
+            echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment; \
+            echo 'FD_FORCE_KGSL=1' >> /etc/environment; \
+        fi; \
     fi
 
 # 配置桌面会话与可选输入法
@@ -179,7 +184,7 @@ COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
     set -e
 
-    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" != "anland-wayland" ] ; then
+    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" = "x11" ] ; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform

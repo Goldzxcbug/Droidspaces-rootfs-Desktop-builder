@@ -9,12 +9,14 @@ When `desktop_autostart` is enabled, the RootFS installs `desktop-session.servic
 | Desktop and backend | Manual command |
 | --- | --- |
 | KDE + X11 (unavailable on Fedora 45 and Arch) | `DISPLAY=:5 startplasma-x11` |
-| KDE + Anland Wayland | `startplasma-wayland` |
-| KDE Mobile + Anland Wayland | `startplasmamobile` |
-| GNOME + Anland Wayland | `gnome-session --session=gnome` |
+| KDE + Anland Wayland / Zygone | `startplasma-wayland` |
+| KDE Mobile + Anland Wayland / Zygone | `startplasmamobile` |
+| GNOME + Anland Wayland / Zygone | `gnome-session --session=gnome` |
 | Anland Next | `/usr/bin/anland-session` |
-| Niri | `/usr/bin/niri-anland` |
-| Hyprland | `/usr/bin/hyprland-anland` |
+| Niri + Anland Wayland | `/usr/bin/niri-anland` |
+| Niri + Zygone (Fedora 43/44/45, Arch) | `start-desktop-session` |
+| Hyprland + Anland Wayland | `/usr/bin/hyprland-anland` |
+| Hyprland + Zygone (Arch) | `start-desktop-session` |
 | Mango | `/usr/bin/mango-anland` |
 | Denial | `/usr/bin/denial-anland` |
 
@@ -30,7 +32,7 @@ startplasma-x11
 
 ### Anland Wayland host setup
 
-Anland Wayland supports Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch. KDE on Fedora 45 and Arch uses Anland Wayland. KDE uses patched KWin/Xwayland; GNOME uses patched Mutter and installs a full desktop with common applications. Niri, Hyprland, Mango, and Denial include a lightweight session, terminal, XDG portal, audio, and fonts for users to extend. Their ARM64 packages are published by [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) and installed from the matching Release during RootFS creation.
+Anland Wayland supports Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch. KDE on Fedora 45 and Arch is Wayland-only (Anland Wayland or Zygone Wayland). Under Anland Wayland, KDE uses patched KWin/Xwayland; GNOME uses patched Mutter and installs a full desktop with common applications. Niri, Hyprland, Mango, and Denial include a lightweight session, terminal, XDG portal, audio, and fonts for users to extend. Their ARM64 packages are published by [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) and installed from the matching Release during RootFS creation.
 
 Prepare the Android device:
 
@@ -46,6 +48,27 @@ Prepare the Android device:
    ```
 
 Start the container and log in as the normal user. For KDE run `startplasma-wayland`; KDE Mobile uses `startplasmamobile`; GNOME uses `gnome-session --session=gnome`.
+
+### Zygone host setup and usage
+
+The `zygone-wayland` display backend runs stock Wayland desktops and compositors directly from official ARM64 distribution repositories (no third-party COPR/AUR and no Anland patched packages):
+
+- `KDE`, `KDE mobile`, `GNOME`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch.
+- `Niri`: Fedora 43/44/45 and Arch (upstream `niri` + `xwayland-satellite` with default `config.kdl`).
+- `Hyprland`: Arch (official `extra` repo `hyprland` + `xdg-desktop-portal-hyprland` + `xorg-xwayland`).
+- Debian 13/Ubuntu 26 lack official apt `niri`/`hyprland` packages and Fedora 43–45 orphaned `hyprland` in official repos, so those combinations are intentionally omitted.
+
+1. **Host preparation**: Install the Zygone KernelSU/Magisk module (`v1.3.0+`) on Android, ensure `zygone daemon` is running, and verify host readiness with `zygone check`.
+2. **Container bind mount**: Zygone RootFS archives ship a generated `container.config` with `enable_anland=0`, `enable_termux_x11=0`, `enable_pulseaudio=0`, and the required bind mount:
+
+   ```text
+   /data/local/zygone/guest:/run/zygone
+   ```
+
+   If configuring the container manually, add this bind mount and keep Termux:X11 and Anland disabled. On auto-start, `start-desktop-session` waits for `/run/zygone/wayland-0` and sources `/run/zygone/env`.
+3. **Audio**: The image installs `/etc/pipewire/pipewire.conf.d/zygone.conf` so PipeWire routes output through `pipe-tunnel` to `/run/zygone/speaker`; PulseAudio is not needed.
+4. **Returning to Android and re-entering**: Use the Zygone menu/gesture to return to Android while keeping the desktop session alive, then run `zygone show` on the host to re-enter the desktop.
+5. **Scaling and orientation**: Adjust display scaling in the Zygone menu; do **not** rotate the screen inside KDE/GNOME display settings.
 
 ### Fcitx5 input method
 

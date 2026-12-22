@@ -26,7 +26,18 @@ RUN --mount=type=bind,source=scripts/arch/libdisplay-info3,target=/run/libdispla
     install -m 644 /run/libdisplay-info3/PKGBUILD PKGBUILD
     chown -R nobody:nobody "$work_dir"
     runuser -u nobody -- env PKGEXT=.pkg.tar.zst makepkg --noconfirm
-    install -m 644 ./*.pkg.tar.zst /packages/libdisplay-info3.pkg.tar.zst
+
+    # 只将签名和公钥交给下一阶段，临时私钥随构建目录清理。
+    export GNUPGHOME="$work_dir/gnupg"
+    install -d -m 700 "$GNUPGHOME"
+    gpg --batch --pinentry-mode loopback --passphrase '' \
+        --quick-generate-key 'Droidspaces RootFS build' ed25519 sign 0
+    package=/packages/libdisplay-info3.pkg.tar.zst
+    install -m 644 ./*.pkg.tar.zst "$package"
+    gpg --batch --detach-sign "$package"
+    gpg --batch --export > /packages/signing-key.gpg
+    gpg --batch --export-ownertrust > /packages/signing-key.trust
+    gpgconf --kill gpg-agent
     cd /
     rm -rf "$work_dir"
 EOF_RUN
@@ -89,12 +100,20 @@ RUN pacman -S --noconfirm --needed \
         docker docker-compose; \
     fi
 
-# 在 Anland 和 Mesa 安装前满足旧 ABI 的 Pacman 依赖，系统库仍由发行版维护。
-RUN --mount=type=bind,from=libdisplay-info3,source=/packages,target=/run/arch-packages \
-    if [ -f /run/arch-packages/libdisplay-info3.pkg.tar.zst ] && \
-       ! pacman -T 'libdisplay-info.so=3-64' > /dev/null; then \
-        pacman -U --noconfirm /run/arch-packages/libdisplay-info3.pkg.tar.zst; \
+# 在 Anland 和 Mesa 安装前满足旧 ABI 依赖，构建公钥仅用于本次安装。
+RUN --mount=type=bind,from=libdisplay-info3,source=/packages,target=/run/arch-packages <<'EOF_RUN'
+    set -eu
+    package_dir=/run/arch-packages
+    package="$package_dir/libdisplay-info3.pkg.tar.zst"
+    if [ -f "$package" ] && ! pacman -T 'libdisplay-info.so=3-64' > /dev/null; then
+        keyring=$(mktemp -d)
+        trap 'rm -rf "$keyring"' EXIT
+        touch "$keyring/pubring.gpg"
+        gpg --homedir "$keyring" --batch --import "$package_dir/signing-key.gpg"
+        gpg --homedir "$keyring" --batch --import-ownertrust "$package_dir/signing-key.trust"
+        pacman --gpgdir "$keyring" -U --noconfirm "$package"
     fi
+EOF_RUN
 
 # 启用 Anland 时从固定滚动 GitHub Release 安装对应桌面的 ARM64 包。
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \

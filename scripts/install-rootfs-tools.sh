@@ -61,6 +61,16 @@ main() {
         lib/anland-common.sh lib/anland-archive-common.sh lib/anland-compositor-common.sh; do
         [[ -f "$TUI_DIR/$name" && ! -L "$TUI_DIR/$name" ]] || die "missing regular TUI file: $name"
     done
+    local has_zygone_tool=false
+    if awk -F '\t' '$5 == "droidspaces-zygone.sh" { found = 1 } END { exit !found }' "$TUI_DIR/Gold-bug-tui-files"; then
+        [[ -f "$TUI_DIR/droidspaces-zygone.sh" && ! -L "$TUI_DIR/droidspaces-zygone.sh" ]] || \
+            die 'missing regular TUI file declared in manifest: droidspaces-zygone.sh'
+        has_zygone_tool=true
+    elif [[ -e "$TUI_DIR/droidspaces-zygone.sh" || -L "$TUI_DIR/droidspaces-zygone.sh" ]]; then
+        [[ -f "$TUI_DIR/droidspaces-zygone.sh" && ! -L "$TUI_DIR/droidspaces-zygone.sh" ]] || \
+            die 'invalid TUI file: droidspaces-zygone.sh'
+        has_zygone_tool=true
+    fi
     [[ -d "$TUI_DIR/lib" && ! -L "$TUI_DIR/lib" ]] || die 'TUI lib/ must be a regular directory'
     shopt -s nullglob
     libraries=("$TUI_DIR"/lib/*.sh)
@@ -109,6 +119,9 @@ main() {
     install_tui_file droidspaces-tui.sh /usr/local/bin/droidspaces-tui
     install_tui_file droidspaces-gpu.sh /usr/local/bin/droidspaces-gpu
     install_tui_file droidspaces-video.sh /usr/local/bin/droidspaces-video.sh
+    if [[ "$has_zygone_tool" == true ]]; then
+        install_tui_file droidspaces-zygone.sh /usr/local/bin/droidspaces-zygone
+    fi
     install_tui_file Gold-bug-tui-manifest /usr/local/share/droidspaces-tui/Gold-bug-tui-manifest 0644
     install_tui_file Gold-bug-tui-files /usr/local/share/droidspaces-tui/Gold-bug-tui-files 0644
     for name in install-desktop install-fcitx5 configure-desktop configure-chrome; do

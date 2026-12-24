@@ -70,6 +70,18 @@ Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 
 4. **返回 Android 与重新进入**：可通过 Zygone 菜单/手势随时返回 Android，桌面会话会在后台继续运行；需要切回桌面时，在宿主机执行 `zygone show`（或从 Zygone 入口重新打开）。
 5. **缩放与屏幕方向**：请在 Zygone 菜单中调整显示缩放比例；**不要**在 KDE/GNOME 桌面内部旋转屏幕方向，以免与宿主机方向同步冲突。
 6. **GNOME 运行模式**：GNOME 49/50（Ubuntu 26、Fedora 43/44/45、Arch）通过 systemd 用户级 drop-in 使用 `gnome-shell --devkit` 启动，并预加载 `mutter-devkit` 触控垫片（`/usr/local/lib/droidspaces/libmdk-touch-shim.so`）以同时保留触控、指针与键盘输入；Debian 13（GNOME 48）则通过 drop-in 使用 `gnome-shell --nested --wayland`。
+7. **容器内 Zygone 实时控制与双模式切换**：在容器内运行 `droidspaces-tui`（主菜单 `[2]` 进入 Zygone 控制、`[B]` 切换显示模式）或直接运行 `droidspaces-zygone`：
+
+   ```bash
+   droidspaces-zygone                  # 打开交互式控制、体检与维护菜单
+   droidspaces-zygone --status         # 查看 Zygone 挂载、音频、环境冲突与桌面体检
+   droidspaces-zygone --set rotate 90  # 免 root 实时旋转屏幕（另支持 touchpad/mouse/scale/brightness/cutout）
+   droidspaces-zygone --repair-config  # 一键修复容器侧 Zygone PipeWire/环境变量/GNOME 配置
+   droidspaces-zygone --switch-backend anland-wayland  # 切换为 Anland Wayland
+   droidspaces-zygone --switch-backend zygone-wayland  # 从 Anland 切换为 Zygone Wayland
+   ```
+
+   切换显示模式完成后，请按终端提示前往 Android 端 Droidspaces 应用同步启用/关闭 Anland、Termux:X11、PulseAudio 与对应绑定挂载，然后重启容器。
 
 ### Fcitx5 输入法
 

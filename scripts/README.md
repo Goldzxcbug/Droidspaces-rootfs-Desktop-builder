@@ -27,7 +27,7 @@
 
 构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。所有桌面镜像均安装 PipeWire 实时权限规避配置（`/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf`）；`anland-wayland` 与 `zygone-wayland` 镜像安装 WirePlumber 配置（Niri 镜像同时安装默认 `default-config.kdl`），其中 `zygone-wayland` 镜像额外安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`，GNOME 镜像还会安装 `/usr/local/share/droidspaces/zygone/mdk-touch-shim.c` 供构建阶段编译为 `/usr/local/lib/droidspaces/libmdk-touch-shim.so`。
 
-镜像内提供 `droidspaces-tui`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
+镜像内提供 `droidspaces-tui`、`droidspaces-zygone`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
 
 ## Droidspaces TUI
 
@@ -51,16 +51,17 @@ bash .build/tui/droidspaces-tui.sh
 
 | 入口 | 操作 |
 | --- | --- |
-| `[1] Mesa + VA-API` | 安装、更新和卸载 Mesa，选择历史版本，配置 OpenGL/Vulkan，管理视频驱动。 |
-| `[2] Anland` | 查看桌面组件版本，安装、更新或卸载匹配的 Anland 组件。 |
+| `[1] Mesa + VA-API` | 安装、更新和卸载 Mesa，选择历史版本，配置 OpenGL/Vulkan 与 Zygone Mesa 兼容选项，管理视频驱动。 |
+| `[2] Anland / Zygone` | `anland-wayland` 下维护匹配的 Anland 组件；`zygone-wayland` 下进入 `droidspaces-zygone` 实时控制与体检界面。 |
 | `[3] Hangover Wine` | 安装、更新或卸载 Hangover Wine。 |
 | `[4] Wine 字体` | 安装、更新或卸载字体包。 |
 | `[5] Mission Center` | 安装、更新或卸载 Mission Center 系统监控器（Debian 13、Ubuntu 25.10/26.04、Fedora 43/44/45、Arch Linux ARM）。 |
+| `B` | 切换显示模式（`Anland Wayland ↔ Zygone Wayland` 双向切换）。 |
 | `F` | 刷新组件状态和上游版本。 |
 | `C` | 清理 Hangover 清单缓存或全部下载缓存。 |
 | `U` | 检查更新，更新 TUI、受管安装脚本或全部内容。 |
 
-Anland 入口按 `/etc/droidspaces-desktop.conf` 显示对应桌面组件；`none` 或未知桌面进入组件选择页。旧镜像缺少配置时，按已安装的组件识别桌面。卸载 Mesa、KWin、Mutter 或 compositor 补丁时恢复发行版软件包；Hangover Wine 和 Wine 字体移除各自内容。
+Anland / Zygone 入口按 `/etc/droidspaces-desktop.conf` 中的 `DESKTOP` 与 `DISPLAY_BACKEND` 自动适配：`zygone-wayland` 镜像直接进入 `droidspaces-zygone`（支持 `/run/zygone/control` 免 root 实时控制、运行状态体检、一键修复配置与 `Anland ↔ Zygone` 双向模式切换），并跳过 Anland 组件版本查询；`none` 或未知桌面进入组件选择页。旧镜像缺少配置时，按已安装的组件识别桌面。卸载 Mesa、KWin、Mutter 或 compositor 补丁时恢复发行版软件包；Hangover Wine 和 Wine 字体移除各自内容。
 
 组件状态包括未安装、已是最新、可更新、本地较新、版本未知和安装记录漂移。上游查询在后台运行，显示查询进度或具体错误。过期缓存自动刷新；断网时显示历史结果及检查时间。安装、卸载或切换下载源后自动刷新状态。
 

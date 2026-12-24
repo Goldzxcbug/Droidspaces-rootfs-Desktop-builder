@@ -27,7 +27,7 @@ This directory contains installers used while building the RootFS, maintenance t
 
 The build entry points run `sync-tui.sh` to fetch and extract `Gold-bug-tui.tar.gz`, then pass the extracted directory and `scripts/` as read-only BuildKit mounts to `install-rootfs-tools.sh`. The seven Anland entry points are retained, with shared functions installed under `/usr/local/lib/droidspaces/tui/`. All desktop images include the PipeWire portal workaround config (`/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf`); `anland-wayland` and `zygone-wayland` images include the WirePlumber configuration (plus Niri's `default-config.kdl` on Niri images), and `zygone-wayland` images additionally install `/etc/pipewire/pipewire.conf.d/zygone.conf` (plus `/usr/local/share/droidspaces/zygone/mdk-touch-shim.c` on GNOME images, compiled to `/usr/local/lib/droidspaces/libmdk-touch-shim.so` during build).
 
-Images provide `droidspaces-tui`, `droidspaces-gpu`, `droidspaces-video.sh`, `install-mesa`, `install-hangover-wine`, `install-winefonts`, `install-mission-center`, and the `install-anland-*` commands. Their features follow the release fetched during the build.
+Images provide `droidspaces-tui`, `droidspaces-zygone`, `droidspaces-gpu`, `droidspaces-video.sh`, `install-mesa`, `install-hangover-wine`, `install-winefonts`, `install-mission-center`, and the `install-anland-*` commands. Their features follow the release fetched during the build.
 
 ## Droidspaces TUI
 
@@ -51,16 +51,17 @@ The main menu provides the following entries. Enter a number or letter, then pre
 
 | Entry | Actions |
 | --- | --- |
-| `[1] Mesa + VA-API` | Install, update, or remove Mesa; select a previous version; configure OpenGL/Vulkan; manage video drivers. |
-| `[2] Anland` | View desktop component versions and install, update, or remove the matching Anland component. |
+| `[1] Mesa + VA-API` | Install, update, or remove Mesa; select a previous version; configure OpenGL/Vulkan and Zygone Mesa options; manage video drivers. |
+| `[2] Anland / Zygone` | Under `anland-wayland`, manage the matching Anland component; under `zygone-wayland`, open `droidspaces-zygone` live control and diagnostics. |
 | `[3] Hangover Wine` | Install, update, or remove Hangover Wine. |
 | `[4] Wine fonts` | Install, update, or remove the font bundle. |
 | `[5] Mission Center` | Install, update, or remove Mission Center (Debian 13, Ubuntu 25.10/26.04, Fedora 43/44/45, Arch Linux ARM). |
+| `B` | Switch display backend (`Anland Wayland ↔ Zygone Wayland`). |
 | `F` | Refresh component state and upstream versions. |
 | `C` | Clear the Hangover manifest cache or all downloaded files. |
 | `U` | Check for updates; update the TUI, managed installers, or everything. |
 
-The Anland entry follows `/etc/droidspaces-desktop.conf`. A `none` or unknown desktop opens the component selector. Older images without this configuration use installed components to identify the desktop. Removing patched Mesa, KWin, Mutter, or compositor packages restores distribution packages; Hangover Wine and Wine fonts remove their own content.
+The Anland / Zygone entry adapts to `DESKTOP` and `DISPLAY_BACKEND` in `/etc/droidspaces-desktop.conf`. Under `zygone-wayland`, it opens `droidspaces-zygone` (rootless `/run/zygone/control` live control, health diagnostics, config repair, and `Anland ↔ Zygone` switching) and skips Anland package version checks. A `none` or unknown desktop opens the component selector. Older images without this configuration use installed components to identify the desktop. Removing patched Mesa, KWin, Mutter, or compositor packages restores distribution packages; Hangover Wine and Wine fonts remove their own content.
 
 Component states include missing, up to date, update available, locally newer, unknown version, and installation-record drift. Upstream checks run in the background and show progress or specific errors. Expired cache entries refresh automatically; offline results include their check time. Installing, removing, or changing the download source refreshes the state.
 

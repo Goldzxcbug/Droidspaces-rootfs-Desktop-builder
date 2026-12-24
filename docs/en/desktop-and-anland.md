@@ -70,6 +70,18 @@ The `zygone-wayland` display backend runs stock Wayland desktops and compositors
 4. **Returning to Android and re-entering**: Use the Zygone menu/gesture to return to Android while keeping the desktop session alive, then run `zygone show` on the host to re-enter the desktop.
 5. **Scaling and orientation**: Adjust display scaling in the Zygone menu; do **not** rotate the screen inside KDE/GNOME display settings.
 6. **GNOME runtime mode**: GNOME 49/50 (Ubuntu 26, Fedora 43/44/45, Arch) launches via a systemd user drop-in with `gnome-shell --devkit` and preloads the `mutter-devkit` touch shim (`/usr/local/lib/droidspaces/libmdk-touch-shim.so`) so touch, pointer, and keyboard remain active simultaneously; Debian 13 (GNOME 48) uses a drop-in with `gnome-shell --nested --wayland`.
+7. **In-container Zygone control and backend switching**: Run `droidspaces-tui` (`[2]` opens Zygone controls on `zygone-wayland`; `[B]` switches display backends) or run `droidspaces-zygone` directly:
+
+   ```bash
+   droidspaces-zygone                  # Open interactive control, diagnostics, and maintenance menu
+   droidspaces-zygone --status         # Check Zygone mount, PipeWire audio, env conflicts, and desktop health
+   droidspaces-zygone --set rotate 90  # Rootless live rotation (also supports touchpad/mouse/scale/brightness/cutout)
+   droidspaces-zygone --repair-config  # Repair container-side Zygone PipeWire/env/GNOME config
+   droidspaces-zygone --switch-backend anland-wayland  # Switch to Anland Wayland
+   droidspaces-zygone --switch-backend zygone-wayland  # Switch from Anland to Zygone Wayland
+   ```
+
+   After switching backends, follow the printed Android Droidspaces checklist to update Anland/Termux:X11/PulseAudio toggles and bind mounts, then restart the container.
 
 ### Fcitx5 input method
 

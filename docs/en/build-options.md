@@ -17,10 +17,10 @@ Choose the target, desktop, display backend, and optional features on the GitHub
 | `Fedora-45` | Fedora 45 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes (KDE is Wayland-only) | Yes (KDE / KDE mobile / GNOME / Niri) |
 | `Arch` | Arch Linux ARM | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes (KDE is Wayland-only) | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland) |
 
-`all` checks every known distribution for compatibility with the selected desktop and backend. `all-wayland` uses `display_backend` to select distributions separately for the primary desktop and each extra desktop.
+`all` checks every known distribution for compatibility with the selected desktop and backend. `all-wayland` excludes Fedora 43 and uses `display_backend` to select distributions separately for the primary desktop and each extra desktop. To build Fedora 43, select `Fedora-43` or `all`.
 
 - `anland-wayland` builds each Wayland desktop on Debian 13, Ubuntu 26, Fedora 44/45, and Arch. Selecting `x11` with `all-wayland` also uses Anland.
-- `zygone-wayland` builds KDE, KDE mobile, and GNOME on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch. Niri builds only on Fedora 43/44/45 and Arch. Hyprland builds on Debian 13, Ubuntu 26, and Arch.
+- `zygone-wayland` builds KDE, KDE mobile, and GNOME on Debian 13, Ubuntu 26, Fedora 44/45, and Arch. Niri builds only on Fedora 44/45 and Arch. Hyprland builds on Debian 13, Ubuntu 26, and Arch.
 
 Batch builds skip unsupported combinations and fail if no compatible targets remain. Single-distribution builds reject unsupported combinations. An explicit Zygone selection never falls back to Anland. The weekly rolling release continues to use Anland.
 

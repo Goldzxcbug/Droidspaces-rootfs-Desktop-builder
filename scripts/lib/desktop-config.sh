@@ -191,9 +191,7 @@ desktop_backend_supported() {
 
 wayland_build_candidates() {
     case "${1:-}" in
-        # Keep the Anland rolling release on its existing five distributions.
-        anland-wayland) printf '%s\n' Debian-13 Ubuntu-26 Fedora-44 Fedora-45 Arch ;;
-        zygone-wayland) known_targets ;;
+        anland-wayland|zygone-wayland) printf '%s\n' Debian-13 Ubuntu-26 Fedora-44 Fedora-45 Arch ;;
         *) return 1 ;;
     esac
 }

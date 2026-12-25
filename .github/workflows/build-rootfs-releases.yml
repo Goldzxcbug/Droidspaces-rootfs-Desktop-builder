@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_target:
-        description: 选择要构建的发行版（all-wayland 按显示后端和桌面自动筛选，x11 使用 Anland）
+        description: 选择要构建的发行版（all-wayland 按后端和桌面筛选，排除 Fedora 43，x11 使用 Anland）
         required: true
         type: choice
         default: Debian-13

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_target:
-        description: Distribution to build (all-wayland filters by backend and desktop, with x11 mapped to Anland)
+        description: Distribution to build (all-wayland filters by backend and desktop, excludes Fedora 43, and maps x11 to Anland)
         required: true
         type: choice
         default: Debian-13

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_target:
-        description: Distribution to build
+        description: Distribution to build (all-wayland filters by backend and desktop, with x11 mapped to Anland)
         required: true
         type: choice
         default: Debian-13
@@ -50,7 +50,7 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: Display backend (x11 auto-upgrades to anland-wayland on Wayland-only targets/desktops; zygone-wayland supports KDE/KDE mobile/GNOME on Debian-13/Ubuntu-26/Fedora-43..45/Arch, Niri on Fedora-43..45/Arch, and Hyprland on Arch)
+        description: Display backend (x11 auto-upgrades to anland-wayland on Wayland-only targets/desktops; zygone-wayland supports KDE/KDE mobile/GNOME on Debian-13/Ubuntu-26/Fedora-43..45/Arch, Niri on Fedora-43..45/Arch, and Hyprland on Debian-13/Ubuntu-26/Arch)
         required: true
         type: choice
         default: x11

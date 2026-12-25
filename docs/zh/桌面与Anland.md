@@ -16,7 +16,7 @@
 | Niri + Anland Wayland | `/usr/bin/niri-anland` |
 | Niri + Zygone（Fedora 43/44/45、Arch） | `start-desktop-session` |
 | Hyprland + Anland Wayland | `/usr/bin/hyprland-anland` |
-| Hyprland + Zygone（Arch） | `start-desktop-session` |
+| Hyprland + Zygone（Debian 13、Ubuntu 26.04、Arch） | `start-desktop-session` |
 | Mango | `/usr/bin/mango-anland` |
 | Denial | `/usr/bin/denial-anland` |
 
@@ -55,8 +55,7 @@ Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 
 
 - `KDE`、`KDE mobile`、`GNOME`：支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。
 - `Niri`：支持 Fedora 43/44/45 和 Arch（官方源 `niri` + `xwayland-satellite` 及默认 `config.kdl`）。
-- `Hyprland`：支持 Arch（官方 `extra` 源 `hyprland` + `xdg-desktop-portal-hyprland` + `xorg-xwayland`）。
-- Debian 13 / Ubuntu 26 官方 apt 源不含 `niri`/`hyprland`，Fedora 43–45 官方源已无 `hyprland`，因此这些组合保持不支持。
+- `Hyprland`：支持 Debian 13、Ubuntu 26.04 和 Arch。构建时分别从 [Debian Backports](https://packages.debian.org/trixie-backports/arm64/hyprland)、[Ubuntu Universe](https://packages.ubuntu.com/resolute/hyprland) 和 Arch 的 `extra` 仓库安装 Hyprland、桌面门户和 Xwayland。仅 Debian 13 的 Zygone Hyprland 镜像会启用 `trixie-backports`。Ubuntu 26.04 默认使用 `Super+R` 打开 Fuzzel。
 
 1. **宿主机准备**：在 Android 设备上安装 Zygone 的 KernelSU / Magisk 模块（`v1.3.0+`），确保宿主机常驻守护进程 `zygone daemon` 正在运行，并通过 `zygone check` 检查环境就绪。
 2. **容器挂载与推荐配置**：Zygone RootFS 归档内置的 `container.config` 已自动配置 `enable_anland=0`、`enable_termux_x11=0`、`enable_pulseaudio=0` 以及绑定挂载：

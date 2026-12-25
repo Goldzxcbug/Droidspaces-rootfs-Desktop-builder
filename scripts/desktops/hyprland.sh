@@ -50,12 +50,36 @@ configure_environment() {
 }
 
 install_minimal_deb() {
-    apt-get install -y --no-install-recommends \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        kitty dolphin brightnessctl playerctl \
-        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower \
-        mesa-utils vulkan-tools wayland-utils xdg-user-dirs \
+    local -a packages=(
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        kitty dolphin brightnessctl playerctl
+        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower
+        mesa-utils vulkan-tools wayland-utils xdg-user-dirs
         fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+    )
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xwayland qt6-wayland)
+        if [[ "$ID" == debian ]]; then
+            cat > "${ROOTFS_DIR:-}/etc/apt/sources.list.d/droidspaces-hyprland.sources" <<'EOF'
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie-backports
+Components: main
+Architectures: arm64
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+            apt-get update
+            # Hyprland 需要新版 libxkbcommon，kitty 的 X11 库必须与其版本一致。
+            packages+=(
+                hyprland/trixie-backports xdg-desktop-portal-hyprland/trixie-backports
+                hyprlauncher/trixie-backports
+                libxkbcommon0/trixie-backports libxkbcommon-x11-0/trixie-backports
+            )
+        else
+            packages+=(hyprland xdg-desktop-portal-hyprland)
+        fi
+    fi
+    apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
 install_minimal_fedora() {
@@ -82,13 +106,15 @@ install_minimal_arch() {
 }
 
 install_profile() {
-    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland && ! "$ID" =~ ^(arch|archarm|archlinux)$ ]]; then
-        echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
-        return 1
-    fi
     case "$ID:${VERSION_ID:-}" in
         debian:13*|ubuntu:26.04*) install_minimal_deb ;;
-        fedora:43*|fedora:44*|fedora:45*) install_minimal_fedora ;;
+        fedora:43*|fedora:44*|fedora:45*)
+            if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+                echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
+                return 1
+            fi
+            install_minimal_fedora
+            ;;
         arch:*|archarm:*|archlinux:*) install_minimal_arch ;;
         *) echo "$desktop 不支持当前发行版：$ID ${VERSION_ID:-}" >&2; return 1 ;;
     esac

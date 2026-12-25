@@ -16,7 +16,7 @@ When `desktop_autostart` is enabled, the RootFS installs `desktop-session.servic
 | Niri + Anland Wayland | `/usr/bin/niri-anland` |
 | Niri + Zygone (Fedora 43/44/45, Arch) | `start-desktop-session` |
 | Hyprland + Anland Wayland | `/usr/bin/hyprland-anland` |
-| Hyprland + Zygone (Arch) | `start-desktop-session` |
+| Hyprland + Zygone (Debian 13, Ubuntu 26.04, Arch) | `start-desktop-session` |
 | Mango | `/usr/bin/mango-anland` |
 | Denial | `/usr/bin/denial-anland` |
 
@@ -55,8 +55,7 @@ The `zygone-wayland` display backend runs stock Wayland desktops and compositors
 
 - `KDE`, `KDE mobile`, `GNOME`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch.
 - `Niri`: Fedora 43/44/45 and Arch (upstream `niri` + `xwayland-satellite` with default `config.kdl`).
-- `Hyprland`: Arch (official `extra` repo `hyprland` + `xdg-desktop-portal-hyprland` + `xorg-xwayland`).
-- Debian 13/Ubuntu 26 lack official apt `niri`/`hyprland` packages and Fedora 43–45 orphaned `hyprland` in official repos, so those combinations are intentionally omitted.
+- Hyprland builds on Debian 13, Ubuntu 26.04, and Arch use the official distribution packages for Hyprland, its desktop portal, and Xwayland. Only the Debian 13 Zygone Hyprland build enables [Debian Backports](https://packages.debian.org/trixie-backports/arm64/hyprland). Ubuntu 26.04 uses [Universe](https://packages.ubuntu.com/resolute/hyprland) and binds `Super+R` to Fuzzel by default. Arch uses `extra`.
 
 1. **Host preparation**: Install the Zygone KernelSU/Magisk module (`v1.3.0+`) on Android, ensure `zygone daemon` is running, and verify host readiness with `zygone check`.
 2. **Container bind mount**: Zygone RootFS archives ship a generated `container.config` with `enable_anland=0`, `enable_termux_x11=0`, `enable_pulseaudio=0`, and the required bind mount:

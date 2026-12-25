@@ -188,10 +188,13 @@ jobs:
           EXTRA_DESKTOPS_NORMALIZED="$(trim_value "${EXTRA_DESKTOPS_INPUT//$'\xef\xbc\x8c'/,}")"
 
           if [ "$PUBLISH_ALL_WAYLAND" = "true" ]; then
-            add_desktop "all-wayland"
+            [ "$TARGET" = "all-wayland" ] || fail \
+              "完整 Wayland 桌面矩阵必须使用 all-wayland 构建目标。" \
+              "The full Wayland desktop matrix requires the all-wayland target."
+            DESKTOPS=(kde kde-mobile gnome anland-next niri hyprland mango denial)
             if [ -n "$EXTRA_DESKTOPS_NORMALIZED" ]; then
-              message "已选择 all-wayland 构建目标，额外的桌面参数“$EXTRA_DESKTOPS_INPUT”会被忽略。" \
-                "all-wayland target selected; the extra desktops value \"$EXTRA_DESKTOPS_INPUT\" is ignored."
+              message "已选择全部 Wayland 桌面，额外的桌面参数“$EXTRA_DESKTOPS_INPUT”会被忽略。" \
+                "All Wayland desktops selected; the extra desktops value \"$EXTRA_DESKTOPS_INPUT\" is ignored."
             fi
           else
             PRIMARY_INPUT="$(trim_value "$DESKTOP_INPUT")"
@@ -224,24 +227,31 @@ jobs:
           # columns: template, desktop, display_backend, autostart, pulseaudio
           emit() { printf '%s\t%s\t%s\t%s\t%s\n' "$@" >> "$MATRIX_FILE"; }
 
+          NORMALIZED_BACKEND="$(display_backend_normalize "$DISPLAY_BACKEND_INPUT")" || {
+            fail "无效的显示后端：$DISPLAY_BACKEND_INPUT" \
+              "Invalid display backend: $DISPLAY_BACKEND_INPUT"
+          }
+          case "$TARGET" in
+            all) mapfile -t candidates < <(known_targets) ;;
+            all-wayland)
+              if [ "$NORMALIZED_BACKEND" = "x11" ]; then
+                NORMALIZED_BACKEND="anland-wayland"
+              fi
+              mapfile -t candidates < <(wayland_build_candidates "$NORMALIZED_BACKEND")
+              ;;
+          esac
+
           for DESKTOP in "${DESKTOPS[@]}"; do
+            DISPLAY_BACKEND="$NORMALIZED_BACKEND"
             if [ "$DESKTOP" = "none" ]; then
-              NORMALIZED_BACKEND="$(display_backend_normalize "$DISPLAY_BACKEND_INPUT")" || {
-                fail "无效的显示后端：$DISPLAY_BACKEND_INPUT" \
-                  "Invalid display backend: $DISPLAY_BACKEND_INPUT"
-              }
-              if [ "$NORMALIZED_BACKEND" = "zygone-wayland" ]; then
+              [ "$TARGET" != "all-wayland" ] || fail \
+                "all-wayland 需要选择一个桌面环境。" \
+                "all-wayland requires a desktop profile."
+              if [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then
                 fail "桌面为 none 时不支持 zygone-wayland 显示后端。" \
                   "'none' desktop does not support the zygone-wayland display backend."
               fi
               DISPLAY_BACKEND="x11"
-            elif [ "$DESKTOP" = "all-wayland" ]; then
-              DISPLAY_BACKEND="anland-wayland"
-            else
-              DISPLAY_BACKEND="$(display_backend_normalize "$DISPLAY_BACKEND_INPUT")" || {
-                fail "无效的显示后端：$DISPLAY_BACKEND_INPUT" \
-                  "Invalid display backend: $DISPLAY_BACKEND_INPUT"
-              }
             fi
             DESKTOP_AUTOSTART="$DESKTOP_AUTOSTART_INPUT"
 
@@ -284,47 +294,30 @@ jobs:
               PULSE_AUDIO="none"
             fi
 
-            if [ "$DESKTOP" = "all-wayland" ]; then
-              [ "$TARGET" = "all-wayland" ] || fail \
-                "完整 Wayland 桌面矩阵必须使用 all-wayland 构建目标。" \
-                "The full Wayland desktop matrix requires the all-wayland target."
-              while IFS= read -r wd; do
-                while IFS= read -r candidate; do
-                  emit "$candidate" "$wd" "anland-wayland" "$DESKTOP_AUTOSTART" "none"
-                done < <(desktop_wayland_targets_json "$wd" | jq -r '.[]')
-              done < <(printf '%s\n' kde kde-mobile gnome anland-next niri hyprland mango denial)
-            else
-              case "$TARGET" in
-                all)
-                  while IFS= read -r candidate; do
-                    if desktop_backend_supported "$candidate" "$DESKTOP" "$DISPLAY_BACKEND"; then
-                      emit "$candidate" "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$PULSE_AUDIO"
-                    fi
-                  done < <(known_targets)
-                  ;;
-                all-wayland)
-                  [ "$DESKTOP" != "none" ] || fail \
-                    "all-wayland 需要选择一个桌面环境。" \
-                    "all-wayland requires a desktop profile."
-                  if [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then
-                    fail "all-wayland 目标仅用于 Anland Wayland 官方发布；批量构建 zygone-wayland 请改用 build_target=all。" \
-                      "The all-wayland target is reserved for Anland Wayland releases; use build_target=all for zygone-wayland batch builds."
+            case "$TARGET" in
+              all|all-wayland)
+                matched=false
+                for candidate in "${candidates[@]}"; do
+                  if desktop_backend_supported "$candidate" "$DESKTOP" "$DISPLAY_BACKEND"; then
+                    emit "$candidate" "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$PULSE_AUDIO"
+                    matched=true
                   fi
-                  while IFS= read -r candidate; do
-                    emit "$candidate" "$DESKTOP" "anland-wayland" "$DESKTOP_AUTOSTART" "none"
-                  done < <(desktop_wayland_targets_json "$DESKTOP" | jq -r '.[]')
-                  ;;
-                *)
-                  target_is_known "$TARGET" || fail \
-                    "未知的构建目标：$TARGET" \
-                    "Unknown build target: $TARGET"
-                  desktop_backend_supported "$TARGET" "$DESKTOP" "$DISPLAY_BACKEND" || fail \
-                    "不支持的发行版、桌面和显示后端组合：$TARGET/$DESKTOP/$DISPLAY_BACKEND" \
-                    "Unsupported target/profile/backend: $TARGET/$DESKTOP/$DISPLAY_BACKEND"
-                  emit "$TARGET" "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$PULSE_AUDIO"
-                  ;;
-              esac
-            fi
+                done
+                if [ "$matched" = false ]; then
+                  message "跳过 $DESKTOP：没有发行版支持该桌面与 $DISPLAY_BACKEND 的组合。" \
+                    "Skipping $DESKTOP: no distribution supports $DISPLAY_BACKEND for this desktop."
+                fi
+                ;;
+              *)
+                target_is_known "$TARGET" || fail \
+                  "未知的构建目标：$TARGET" \
+                  "Unknown build target: $TARGET"
+                desktop_backend_supported "$TARGET" "$DESKTOP" "$DISPLAY_BACKEND" || fail \
+                  "不支持的发行版、桌面和显示后端组合：$TARGET/$DESKTOP/$DISPLAY_BACKEND" \
+                  "Unsupported target/profile/backend: $TARGET/$DESKTOP/$DISPLAY_BACKEND"
+                emit "$TARGET" "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$PULSE_AUDIO"
+                ;;
+            esac
           done
 
           # remove duplicate rows (e.g. several desktops downgraded to none by systemd257)

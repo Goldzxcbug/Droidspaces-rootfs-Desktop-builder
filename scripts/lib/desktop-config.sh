@@ -183,17 +183,17 @@ desktop_backend_supported() {
             case "$target" in Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         hyprland:zygone-wayland)
-            case "$target" in Arch) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         *) return 1 ;;
     esac
 }
 
-desktop_wayland_targets_json() {
+wayland_build_candidates() {
     case "${1:-}" in
-        kde|kde-mobile|gnome|anland-next|niri|hyprland|mango|denial)
-            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-44","Fedora-45","Arch"]'
-            ;;
+        # Keep the Anland rolling release on its existing five distributions.
+        anland-wayland) printf '%s\n' Debian-13 Ubuntu-26 Fedora-44 Fedora-45 Arch ;;
+        zygone-wayland) known_targets ;;
         *) return 1 ;;
     esac
 }

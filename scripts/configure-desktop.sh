@@ -116,9 +116,14 @@ if [[ "$desktop" == hyprland ]]; then
         echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
         exit 1
     fi
-    if [[ "$backend" == zygone-wayland && ! "${ID:-}" =~ ^(arch|archarm|archlinux)$ ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
-        exit 1
+    if [[ "$backend" == zygone-wayland ]]; then
+        case "${ID:-}:${VERSION_ID:-}" in
+            debian:13*|ubuntu:26.04*|arch:*|archarm:*|archlinux:*) ;;
+            *)
+                echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown} ${VERSION_ID:-})" >&2
+                exit 1
+                ;;
+        esac
     fi
 fi
 if [[ "$desktop" =~ ^(mango|denial)$ && "$backend" != anland-wayland ]]; then
@@ -158,6 +163,16 @@ if [[ "$desktop" == niri && "$backend" == zygone-wayland && ! -e "$rootfs/home/$
             break
         fi
     done
+fi
+
+# Ubuntu 26.04 的默认 Super+R 绑定使用了仓库中没有的 hyprlauncher。
+if [[ "$desktop" == hyprland && "$backend" == zygone-wayland && "${ID:-}" == ubuntu ]]; then
+    hypr_config="$rootfs/home/$username/.config/hypr/hyprland.conf"
+    hypr_default="$rootfs/usr/share/hypr/hyprland.conf"
+    if [[ ! -e "$hypr_config" && -s "$hypr_default" ]]; then
+        install -Dm0644 "$hypr_default" "$hypr_config"
+        sed -i 's/^\$menu = hyprlauncher$/$menu = fuzzel/' "$hypr_config"
+    fi
 fi
 
 if [[ "${ENABLE_srf_ARG:-false}" == true ]]; then

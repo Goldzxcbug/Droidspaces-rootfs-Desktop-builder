@@ -36,6 +36,7 @@ Subscribe to the rolling desktop feed in Droidspaces: [Chinese RootFS (GitHub)](
 - [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container): Snapdragon GPU driver support.
 - [droidspaces-media-decode](https://github.com/Re-s/droidspaces-media-decode): Android MediaCodec hardware decoding for containers.
 - [Anland](https://github.com/superturtlee/anland): Wayland display backend and related work.
+- [Zygone](https://github.com/ravindu644/zygone): display and touch support on Android for Wayland desktops running in containers.
 - [Droidspaces USB Manager](https://github.com/Yizhou147/Droidspaces-USB-Manager): USB storage and ADB device management.
 
 ---

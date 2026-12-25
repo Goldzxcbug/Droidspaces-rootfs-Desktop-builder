@@ -36,6 +36,7 @@
 - [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container)：提供 Snapdragon GPU 驱动支持。
 - [droidspaces-media-decode](https://github.com/Re-s/droidspaces-media-decode)：提供 Android MediaCodec 容器硬件解码支持。
 - [Anland](https://github.com/superturtlee/anland)：提供 Wayland 显示后端及相关工作。
+- [Zygone](https://github.com/ravindu644/zygone)：为容器内的 Wayland 桌面提供 Android 端显示和触控支持。
 - [Droidspaces USB Manager](https://github.com/Yizhou147/Droidspaces-USB-Manager)：提供 USB 存储和 ADB 设备管理工具。
 
 ---

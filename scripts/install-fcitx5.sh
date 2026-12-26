@@ -19,10 +19,10 @@ install_packages() {
         fedora)
             set -- dnf install -y --setopt=install_weak_deps=False fcitx5 \
                 fcitx5-gtk2 fcitx5-gtk3 fcitx5-gtk4 fcitx5-qt5
-            # KWin provides native Wayland input while Fedora's fcitx5-qt6
+            # Wayland compositors provide native text-input while Fedora's fcitx5-qt6
             # rebuild catches up with an exact qt6-qtbase version requirement.
             case "${DISPLAY_BACKEND:-}:${DESKTOP:-}" in
-                anland-wayland:kde|anland-wayland:kde-mobile|zygone-wayland:kde|zygone-wayland:kde-mobile) optional_qt6=true ;;
+                anland-wayland:*|zygone-wayland:*) optional_qt6=true ;;
                 *) set -- "$@" fcitx5-qt6 fcitx5-configtool ;;
             esac
             ;;
@@ -36,7 +36,9 @@ install_packages() {
     fi
     "$@"
     if [ "$optional_qt6" = true ]; then
-        dnf install -y --setopt=install_weak_deps=False --skip-broken fcitx5-qt6 fcitx5-configtool
+        qt6_locked=$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' qt6-qtbase 2>/dev/null || true)
+        dnf install -y --setopt=install_weak_deps=False --best --skip-broken \
+            ${qt6_locked:+"$qt6_locked"} fcitx5-qt6 fcitx5-configtool
         for package in fcitx5-qt6 fcitx5-configtool; do
             if ! rpm -q --quiet "$package"; then
                 printf 'install-fcitx5: warning: skipped %s due to unresolved dependencies\n' "$package" >&2
@@ -187,7 +189,12 @@ EOF
                 ;;
             hyprland)
                 defaults=
-                for share in /usr/share/hypr /usr/lib64/hyprland-anland/share/hypr /usr/lib/hyprland-anland/share/hypr; do
+                if [ "$backend" = zygone-wayland ]; then
+                    hypr_shares="/usr/share/hypr /usr/lib64/zygone-hyprland/share/hypr /usr/lib/zygone-hyprland/share/hypr /usr/lib64/hyprland-anland/share/hypr /usr/lib/hyprland-anland/share/hypr"
+                else
+                    hypr_shares="/usr/share/hypr /usr/lib64/hyprland-anland/share/hypr /usr/lib/hyprland-anland/share/hypr /usr/lib64/zygone-hyprland/share/hypr /usr/lib/zygone-hyprland/share/hypr"
+                fi
+                for share in $hypr_shares; do
                     if [ -f "$config/hypr/hyprland.lua" ] || [ -f "$rootfs$share/hyprland.lua" ]; then
                         defaults=$share/hyprland.lua
                     elif [ -f "$config/hypr/hyprland.conf" ] || [ -f "$rootfs$share/hyprland.conf" ]; then

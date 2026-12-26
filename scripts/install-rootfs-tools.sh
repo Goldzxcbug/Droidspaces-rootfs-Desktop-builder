@@ -71,6 +71,16 @@ main() {
             die 'invalid TUI file: droidspaces-zygone.sh'
         has_zygone_tool=true
     fi
+    local has_zygone_compositor_installer=false
+    if awk -F '\t' '$5 == "install-zygone-compositor.sh" { found = 1 } END { exit !found }' "$TUI_DIR/Gold-bug-tui-files"; then
+        [[ -f "$TUI_DIR/install-zygone-compositor.sh" && ! -L "$TUI_DIR/install-zygone-compositor.sh" ]] || \
+            die 'missing regular TUI file declared in manifest: install-zygone-compositor.sh'
+        has_zygone_compositor_installer=true
+    elif [[ -e "$TUI_DIR/install-zygone-compositor.sh" || -L "$TUI_DIR/install-zygone-compositor.sh" ]]; then
+        [[ -f "$TUI_DIR/install-zygone-compositor.sh" && ! -L "$TUI_DIR/install-zygone-compositor.sh" ]] || \
+            die 'invalid TUI file: install-zygone-compositor.sh'
+        has_zygone_compositor_installer=true
+    fi
     [[ -d "$TUI_DIR/lib" && ! -L "$TUI_DIR/lib" ]] || die 'TUI lib/ must be a regular directory'
     shopt -s nullglob
     libraries=("$TUI_DIR"/lib/*.sh)
@@ -121,6 +131,9 @@ main() {
     install_tui_file droidspaces-video.sh /usr/local/bin/droidspaces-video.sh
     if [[ "$has_zygone_tool" == true ]]; then
         install_tui_file droidspaces-zygone.sh /usr/local/bin/droidspaces-zygone
+    fi
+    if [[ "$has_zygone_compositor_installer" == true ]]; then
+        install_tui_file install-zygone-compositor.sh /usr/local/sbin/install-zygone-compositor
     fi
     install_tui_file Gold-bug-tui-manifest /usr/local/share/droidspaces-tui/Gold-bug-tui-manifest 0644
     install_tui_file Gold-bug-tui-files /usr/local/share/droidspaces-tui/Gold-bug-tui-files 0644

@@ -115,13 +115,19 @@ RUN --mount=type=bind,from=libdisplay-info3,source=/packages,target=/run/arch-pa
     fi
 EOF_RUN
 
-# 启用 Anland 时从固定滚动 GitHub Release 安装对应桌面的 ARM64 包。
+# 启用 Wayland 预编译包时从固定滚动 GitHub Release 安装对应桌面的 ARM64 包。
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
         echo "--> [enabled] Installing Anland $DESKTOP packages (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         ANLAND_NIRI_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         /usr/local/sbin/install-anland-desktop "$DESKTOP" --1 && \
         echo "--> [enabled] Anland $DESKTOP support installed"; \
+    elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ] && { [ "$DESKTOP" = "mango" ] || [ "$DESKTOP" = "denial" ]; }; then \
+        echo "--> [enabled] Installing Zygone $DESKTOP packages (${ANLAND_PACKAGE_REVISION})..." && \
+        ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        ZYGONE_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        /usr/local/sbin/install-zygone-compositor "$DESKTOP" --1 && \
+        echo "--> [enabled] Zygone $DESKTOP support installed"; \
     fi
 
 # 配置 Locale 与 SSH

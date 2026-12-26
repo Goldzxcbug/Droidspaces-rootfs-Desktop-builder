@@ -6,7 +6,7 @@
 
 - [快速开始：构建、下载并导入 RootFS](快速开始.md)
 - [构建选项与发行版兼容性](构建选项.md)
-- [桌面启动与 Anland Wayland 配置](桌面与Anland.md)
+- [桌面启动与 Wayland（Anland / Zygone）配置](桌面与Anland.md)
 - [TUI、USB、固件与本地构建](进阶使用.md)
 - [脚本维护说明](../../scripts/README.md)
 

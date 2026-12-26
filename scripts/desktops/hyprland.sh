@@ -83,12 +83,17 @@ EOF
 }
 
 install_minimal_fedora() {
-    dnf install -y --setopt=install_weak_deps=False \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        kitty dolphin brightnessctl playerctl \
-        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulseaudio wireplumber upower \
-        glx-utils vulkan-tools wayland-utils xdg-user-dirs \
+    local -a packages=(
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        kitty dolphin brightnessctl playerctl
+        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulseaudio wireplumber upower
+        glx-utils vulkan-tools wayland-utils xdg-user-dirs
         google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts
+    )
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xorg-x11-server-Xwayland qt6-qtwayland)
+    fi
+    dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
 
 install_minimal_arch() {
@@ -108,13 +113,7 @@ install_minimal_arch() {
 install_profile() {
     case "$ID:${VERSION_ID:-}" in
         debian:13*|ubuntu:26.04*) install_minimal_deb ;;
-        fedora:43*|fedora:44*|fedora:45*)
-            if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
-                echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
-                return 1
-            fi
-            install_minimal_fedora
-            ;;
+        fedora:43*|fedora:44*|fedora:45*) install_minimal_fedora ;;
         arch:*|archarm:*|archlinux:*) install_minimal_arch ;;
         *) echo "$desktop 不支持当前发行版：$ID ${VERSION_ID:-}" >&2; return 1 ;;
     esac

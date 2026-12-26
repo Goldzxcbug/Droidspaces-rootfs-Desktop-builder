@@ -204,7 +204,29 @@ EOF
                 autostart_command=
                 ;;
             mango)
-                add_compositor_startup mango/config.conf /etc/mango-anland/config.conf "exec_once=$launch"
+                defaults=
+                if [ "$backend" = zygone-wayland ]; then
+                    for template in /etc/mango/config.conf /etc/mango-anland/config.conf; do
+                        if [ -s "$rootfs$template" ]; then
+                            defaults=$template
+                            break
+                        fi
+                    done
+                else
+                    for template in /etc/mango-anland/config.conf /etc/mango/config.conf; do
+                        if [ -s "$rootfs$template" ]; then
+                            defaults=$template
+                            break
+                        fi
+                    done
+                fi
+                if [ -n "$defaults" ]; then
+                    add_compositor_startup mango/config.conf "$defaults" "exec_once=$launch"
+                else
+                    install -d -m 0755 "$config/mango"
+                    touch "$config/mango/config.conf"
+                    append_config "$config/mango/config.conf" "exec_once=$launch"
+                fi
                 autostart_command=
                 ;;
             denial)

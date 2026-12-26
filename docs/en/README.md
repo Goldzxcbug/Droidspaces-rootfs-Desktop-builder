@@ -4,7 +4,7 @@
 
 - [Quick start: build and import a RootFS](quick-start.md)
 - [Build options and distribution support](build-options.md)
-- [Desktop startup and Anland Wayland setup](desktop-and-anland.md)
+- [Desktop startup and Wayland (Anland / Zygone) setup](desktop-and-anland.md)
 - [TUI, USB, firmware, and local builds](advanced-usage.md)
 - [Script maintenance guide](../../scripts/README_english.md)
 

@@ -69,12 +69,18 @@ RUN dnf install -y --setopt=install_weak_deps=False \
     dnf clean all && \
     rm -rf /var/cache/dnf
 
-############################################## Anland Wayland 支持 ################################################
+############################################## Wayland 预编译包支持 ################################################
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
         echo "--> [开启] 正在安装 $DESKTOP 的 Anland 包 (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         /usr/local/sbin/install-anland-desktop "$DESKTOP" --1 && \
         echo "--> [开启] $DESKTOP 的 Anland 支持已安装"; \
+    elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ] && { [ "$DESKTOP" = "hyprland" ] || [ "$DESKTOP" = "mango" ] || [ "$DESKTOP" = "denial" ]; }; then \
+        echo "--> [开启] 正在安装 $DESKTOP 的 Zygone 合成器包 (${ANLAND_PACKAGE_REVISION})..." && \
+        ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        ZYGONE_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        /usr/local/sbin/install-zygone-compositor "$DESKTOP" --1 && \
+        echo "--> [开启] $DESKTOP 的 Zygone 合成器已安装"; \
     fi
 
 # 强制配置使用 iptables-legacy（兼容 Android 内核的硬性要求）

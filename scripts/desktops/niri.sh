@@ -67,12 +67,17 @@ install_niri_arch() {
 }
 
 install_minimal_deb() {
-    apt-get install -y --no-install-recommends \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        alacritty fuzzel waybar swaylock brightnessctl playerctl \
-        wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower \
-        mesa-utils vulkan-tools wayland-utils xdg-user-dirs \
+    local -a packages=(
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        alacritty fuzzel waybar swaylock brightnessctl playerctl
+        wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower
+        mesa-utils vulkan-tools wayland-utils xdg-user-dirs
         fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+    )
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xwayland)
+    fi
+    apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
 install_minimal_fedora() {
@@ -91,13 +96,7 @@ install_minimal_fedora() {
 
 install_profile() {
     case "$ID:${VERSION_ID:-}" in
-        debian:13*|ubuntu:26.04*)
-            if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
-                echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
-                return 1
-            fi
-            install_minimal_deb
-            ;;
+        debian:13*|ubuntu:26.04*) install_minimal_deb ;;
         fedora:43*|fedora:44*|fedora:45*) install_minimal_fedora ;;
         arch:*|archarm:*|archlinux:*) install_niri_arch ;;
         *) echo "$desktop 不支持当前发行版：$ID ${VERSION_ID:-}" >&2; return 1 ;;

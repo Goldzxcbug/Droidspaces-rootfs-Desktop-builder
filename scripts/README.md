@@ -12,9 +12,9 @@
 | `install-desktop.sh`、`desktops/*.sh` | RootFS 构建环境 | 按稳定 slug 分发桌面 profile，并维护软件包集合和桌面专属环境变量。 |
 | `configure-desktop.sh` | RootFS 构建环境 | 写入桌面/显示后端配置，调用 profile 环境配置并按需安装统一自启动服务。 |
 | `configure-chrome.sh` | RootFS 构建环境 | 在所有支持 Chrome 的镜像中安装 Chrome；Wayland 后端（`anland-wayland` 与 `zygone-wayland`）镜像共用硬件加速启动包装器、`droidspaces-gbm` 和桌面入口覆写。仅在 `enable_chrome=true`（命令行 `-C true`）时由 Dockerfile 调用，设为 `false` 时整个脚本跳过，产物不含任何 Chrome 文件。 |
-| `start-desktop-session.sh` | Linux 容器 | 根据 `/etc/droidspaces-desktop.conf` 启动实际桌面会话；`zygone-wayland` 后端支持 `kde`、`kde-mobile`、`gnome`、`niri`、`hyprland`，并自动等待 `/run/zygone/wayland-0` 就绪及加载 `/run/zygone/env`。 |
+| `start-desktop-session.sh` | Linux 容器 | 根据 `/etc/droidspaces-desktop.conf` 启动实际桌面会话；`zygone-wayland` 后端支持 `kde`、`kde-mobile`、`gnome`、`niri`、`hyprland`、`mango`、`denial`，并自动等待 `/run/zygone/wayland-0` 就绪及加载 `/run/zygone/env`。 |
 | `install-anland-desktop.sh` | RootFS 构建环境 | 根据桌面 slug 分发到 KDE、GNOME、Niri、Hyprland、Mango、Denial 或 Anland Next 安装器。 |
-| `lib/anland-build.sh` | RootFS 构建宿主 | 为 native/QEMU 构建统一解析 Anland 包族、Release tag 和 revision。 |
+| `lib/anland-build.sh` | RootFS 构建宿主 | 为 native/QEMU 构建统一解析 Anland 与 Zygone 预编译包族、Release tag 和 revision。 |
 | `sync-tui.sh` | 开发与构建环境 | 从 `Gold-bug-tui` Release 下载并解压 TUI 压缩包，校验清单、摘要、大小、归档结构和脚本语法。 |
 | `install-usb-manager.sh` | Linux 容器 | 安装 Droidspaces USB Manager、发行版依赖、菜单入口和用户权限。 |
 | `systemd257.sh` | RootFS 构建环境 | 在需要时安装由包管理器管控的 systemd 257 完整包族，供旧 Android 内核使用。 |
@@ -27,7 +27,7 @@
 
 构建入口先运行 `sync-tui.sh` 获取并解压 `Gold-bug-tui.tar.gz`，再将解压目录和 `scripts/` 作为 BuildKit 只读挂载交给 `install-rootfs-tools.sh` 安装。七个 Anland 入口分别保留，共享函数安装到 `/usr/local/lib/droidspaces/tui/`。所有桌面镜像均安装 PipeWire 实时权限规避配置（`/etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf`）；`anland-wayland` 与 `zygone-wayland` 镜像安装 WirePlumber 配置（Niri 镜像同时安装默认 `default-config.kdl`），其中 `zygone-wayland` 镜像额外安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`，GNOME 镜像还会安装 `/usr/local/share/droidspaces/zygone/mdk-touch-shim.c` 供构建阶段编译为 `/usr/local/lib/droidspaces/libmdk-touch-shim.so`。
 
-镜像内提供 `droidspaces-tui`、`droidspaces-zygone`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
+镜像内提供 `droidspaces-tui`、`droidspaces-zygone`、`droidspaces-gpu`、`droidspaces-video.sh`，以及 `install-mesa`、`install-hangover-wine`、`install-winefonts`、`install-mission-center`、`install-zygone-compositor` 和各 `install-anland-*` 命令。TUI 与安装器的功能随构建时获取的发布版本提供。
 
 ## Droidspaces TUI
 
@@ -152,7 +152,7 @@ sudo install-mesa --3  # CNB
 3. 在 `start-desktop-session.sh` 添加会话命令；`install-desktop.sh` 会自动发现合法 slug 对应的可执行 profile。
 4. 在中英文工作流入口的 `desktop` 下拉中加入显示名称。
 
-依赖 patched Wayland 包的 profile 还需在 `lib/anland-build.sh` 的 `anland_package_family` 中登记包族。
+依赖预编译 Wayland 包的 profile 还需在 `lib/anland-build.sh` 的 `anland_package_family` 或 `zygone_package_family` 中登记包族。
 
 桌面翻译文件由 Dockerfile 统一配置：Fedora 写入 `%_install_langs all`，Debian/Ubuntu 取消 dpkg 的 locale `path-exclude`，Arch 移除 `NoExtract`。
 
@@ -224,6 +224,15 @@ sudo install-anland-niri
 sudo install-anland-hyprland
 sudo install-anland-mango
 sudo install-anland-denial
+```
+
+对于 `zygone-wayland` 下发行版官方源未收录的原版合成器（Debian 13 / Ubuntu 26 的 `niri`、Fedora 43/44/45 的 `hyprland`，以及全部 6 个发行版的 `mango` 与 `denial`），可通过 `install-zygone-compositor` 从对应的 `anland-<compositor>-packages` Release（`zygone-<compositor>-manifest` 清单）安装原版预编译包（`denial` 在 Zygone 下通过 `/usr/bin/denial-zygone` 以 `--backend winit` 嵌套运行）：
+
+```bash
+sudo install-zygone-compositor niri --1
+sudo install-zygone-compositor hyprland --1
+sudo install-zygone-compositor mango --1
+sudo install-zygone-compositor denial --1
 ```
 
 ## USB Manager 安装器

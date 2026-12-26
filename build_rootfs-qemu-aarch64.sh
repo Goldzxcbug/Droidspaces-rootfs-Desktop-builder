@@ -36,7 +36,7 @@ while getopts "i:v:K:L:B:P:C:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     C) ENABLE_chrome="$OPTARG" ;; # Google Chrome
     u) USERNAME="$OPTARG" ;; 
     A) LEGACY_ANLAND_INPUT="$OPTARG" ;; # 兼容旧参数
-    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME> [-B <x11|anland-wayland|zygone-wayland>]" ; exit 1 ;;
+    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|'Anland Next'|Niri|Hyprland|Mango|Denial> [-B <x11|anland-wayland|zygone-wayland>]" ; exit 1 ;;
   esac
 done
 
@@ -111,6 +111,7 @@ if [[ "$DISPLAY_BACKEND" == anland-wayland || "$DISPLAY_BACKEND" == zygone-wayla
   PulseAudio="none"
 fi
 ANLAND_PACKAGE_FAMILY="$(anland_package_family "$DESKTOP" "$DISPLAY_BACKEND" || true)"
+ZYGONE_PACKAGE_FAMILY="$(zygone_package_family "$PREFIX" "$DESKTOP" "$DISPLAY_BACKEND" || true)"
 
 if ! desktop_target_supported "$PREFIX" "$DESKTOP"; then
   echo "错误：$PREFIX 不支持桌面 $DESKTOP。" >&2
@@ -156,6 +157,13 @@ if [ -n "$ANLAND_PACKAGE_FAMILY" ]; then
   ANLAND_RELEASE_TAG="$ANLAND_RESOLVED_RELEASE_TAG"
   ANLAND_PACKAGE_REVISION="$ANLAND_RESOLVED_REVISION"
   echo " Anland ${ANLAND_PACKAGE_FAMILY^^} 包 Release：$ANLAND_RELEASE_REPOSITORY @ $ANLAND_RELEASE_TAG"
+elif [ -n "$ZYGONE_PACKAGE_FAMILY" ]; then
+  if ! zygone_prepare_release "$ZYGONE_PACKAGE_FAMILY" "$ANLAND_RELEASE_REPOSITORY" "$ANLAND_PACKAGE_REVISION"; then
+    exit 1
+  fi
+  ANLAND_RELEASE_TAG="$ANLAND_RESOLVED_RELEASE_TAG"
+  ANLAND_PACKAGE_REVISION="$ANLAND_RESOLVED_REVISION"
+  echo " Zygone ${ZYGONE_PACKAGE_FAMILY^^} 包 Release：$ANLAND_RELEASE_REPOSITORY @ $ANLAND_RELEASE_TAG"
 else
   ANLAND_PACKAGE_REVISION="disabled"
 fi

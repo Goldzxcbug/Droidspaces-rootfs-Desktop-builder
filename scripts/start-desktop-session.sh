@@ -26,7 +26,9 @@ case "${DESKTOP:-}:${DISPLAY_BACKEND:-}" in
     hyprland:anland-wayland) command_line='exec /usr/bin/hyprland-anland' ;;
     hyprland:zygone-wayland) command_line="${zygone_prep}; exec /usr/bin/Hyprland" ;;
     mango:anland-wayland) command_line='exec /usr/bin/mango-anland' ;;
+    mango:zygone-wayland) command_line="${zygone_prep}; export WLR_BACKENDS=wayland; exec /usr/bin/mango" ;;
     denial:anland-wayland) command_line='exec /usr/bin/denial-anland' ;;
+    denial:zygone-wayland) command_line="${zygone_prep}; exec /usr/bin/denial-zygone" ;;
     *)
         echo "不支持的桌面会话：${DESKTOP:-未设置}/${DISPLAY_BACKEND:-未设置}" >&2
         exit 1

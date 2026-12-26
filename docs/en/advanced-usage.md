@@ -4,7 +4,7 @@
 
 ## Droidspaces TUI
 
-The RootFS includes a maintenance menu for installing or updating Mesa, Hangover Wine, Wine fonts, and Anland components:
+The RootFS includes a maintenance menu for installing or updating Mesa, Hangover Wine, Wine fonts, Mission Center, and Anland / Zygone components and backend switching:
 
 ```bash
 droidspaces-tui
@@ -13,7 +13,7 @@ droidspaces-tui
 
 See the [script guide](../../scripts/README_english.md#droidspaces-tui) for download sources, integrity checks, cache management, updates, and uninstall behavior.
 
-The main menu contains `[1] Mesa + VA-API`, `[2] Anland`, `[3] Hangover Wine`, and `[4] Wine fonts`. The Mesa page has a `[5] Video codecs` submenu for driver updates, removal, and live monitoring of codec, hardware status, processing size, and output FPS. Missing driver telemetry is reported as unknown. Press `q`, `Esc`, or `Ctrl+C` to exit the monitor and return to the menu.
+The main menu contains `[1] Mesa + VA-API`, `[2] Anland / Zygone`, `[3] Hangover Wine`, `[4] Wine fonts`, `[5] Mission Center`, and `[B] Switch display backend`. The Mesa page has a `[5] Video codecs` submenu for driver updates, removal, and live monitoring of codec, hardware status, processing size, and output FPS. Missing driver telemetry is reported as unknown. Press `q`, `Esc`, or `Ctrl+C` to exit the monitor and return to the menu.
 
 ## USB device management
 
@@ -67,11 +67,11 @@ The output name resembles `Ubuntu-26-kde-Wayland-Droidspaces-rootfs-aarch64-loca
 
 ## Limitations
 
-- Anland Wayland is supported on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch; KDE on Fedora 45 and Arch uses Wayland, while Ubuntu 24/25 use X11.
-- GNOME is available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM with Anland Wayland.
-- KDE Mobile and Anland Next are available only on supported Wayland targets.
-- Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM with Anland Wayland.
+- Wayland (Anland / Zygone) is supported on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch; KDE on Fedora 45 and Arch uses Wayland, while Ubuntu 24/25 use X11.
+- GNOME is available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM with Anland Wayland and Zygone Wayland.
+- KDE Mobile supports Anland Wayland and Zygone Wayland; only Anland Next is Anland Wayland-only.
+- Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM with both Anland Wayland and Zygone Wayland (Denial runs nested via `--backend winit` under Zygone).
 - Fedora may need hardware access on some devices. Debian/Ubuntu may lag when `noseccomp` is disabled or the host kernel lacks `USER_NS`.
 - This project's QEMU/binfmt cross-architecture path is not currently recommended for Arch.
 
-Anland desktop packages are maintained in the separate [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) repository. See the [project home](../../README_english.md#acknowledgements) for acknowledgements.
+Anland and Zygone compositor prebuilt packages are maintained in the separate [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) repository. See the [project home](../../README_english.md#acknowledgements) for acknowledgements.

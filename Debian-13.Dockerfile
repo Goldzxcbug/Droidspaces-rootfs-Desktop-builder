@@ -58,12 +58,18 @@ RUN apt-get update && \
     # 核心内核模块支持
     kmod tzdata tar && \
     /usr/local/sbin/install-desktop "$DESKTOP" && \
-    ############################################## Anland Wayland 支持 ################################################
+    ############################################## Wayland 预编译包支持 ################################################
     if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
         echo "--> [开启] 正在安装 $DESKTOP 的 Anland 包 (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         /usr/local/sbin/install-anland-desktop "$DESKTOP" --1 && \
         echo "--> [开启] $DESKTOP 的 Anland 支持已安装"; \
+    elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ] && { [ "$DESKTOP" = "niri" ] || [ "$DESKTOP" = "mango" ] || [ "$DESKTOP" = "denial" ]; }; then \
+        echo "--> [开启] 正在安装 $DESKTOP 的 Zygone 合成器包 (${ANLAND_PACKAGE_REVISION})..." && \
+        ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        ZYGONE_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        /usr/local/sbin/install-zygone-compositor "$DESKTOP" --1 && \
+        echo "--> [开启] $DESKTOP 的 Zygone 合成器已安装"; \
     fi && \
     ######################################################################################################
     if [ "$ENABLE_srf_ARG" = "true" ]; then \

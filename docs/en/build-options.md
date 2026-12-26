@@ -8,21 +8,21 @@ Choose the target, desktop, display backend, and optional features on the GitHub
 
 | Target | Base image | Desktop profiles | Anland Wayland | Zygone |
 | --- | --- | --- | --- | --- |
-| `Debian-13` | Debian 13 (trixie) | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Hyprland) |
+| `Debian-13` | Debian 13 (trixie) | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland / Mango / Denial) |
 | `Ubuntu-24` | Ubuntu 24.04 | `none`, `KDE` | No | No |
 | `Ubuntu-25` | Ubuntu 25.10 | `none`, `KDE` | No | No |
-| `Ubuntu-26` | Ubuntu 26.04 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Hyprland) |
-| `Fedora-43` | Fedora 43 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Niri) |
-| `Fedora-44` | Fedora 44 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Niri) |
-| `Fedora-45` | Fedora 45 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes (KDE is Wayland-only) | Yes (KDE / KDE mobile / GNOME / Niri) |
-| `Arch` | Arch Linux ARM | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes (KDE is Wayland-only) | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland) |
+| `Ubuntu-26` | Ubuntu 26.04 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland / Mango / Denial) |
+| `Fedora-43` | Fedora 43 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland / Mango / Denial) |
+| `Fedora-44` | Fedora 44 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland / Mango / Denial) |
+| `Fedora-45` | Fedora 45 | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes (KDE is Wayland-only) | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland / Mango / Denial) |
+| `Arch` | Arch Linux ARM | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial` | Yes (KDE is Wayland-only) | Yes (KDE / KDE mobile / GNOME / Niri / Hyprland / Mango / Denial) |
 
 `all` checks every known distribution for compatibility with the selected desktop and backend. `all-wayland` excludes Fedora 43 and uses `display_backend` to select distributions separately for the primary desktop and each extra desktop. To build Fedora 43, select `Fedora-43` or `all`.
 
 - `anland-wayland` builds each Wayland desktop on Debian 13, Ubuntu 26, Fedora 44/45, and Arch. Selecting `x11` with `all-wayland` also uses Anland.
-- `zygone-wayland` builds KDE, KDE mobile, and GNOME on Debian 13, Ubuntu 26, Fedora 44/45, and Arch. Niri builds only on Fedora 44/45 and Arch. Hyprland builds on Debian 13, Ubuntu 26, and Arch.
+- `zygone-wayland` builds KDE, KDE mobile, GNOME, Niri, Hyprland, Mango, and Denial on Debian 13, Ubuntu 26, Fedora 44/45, and Arch (only `Anland Next` is `anland-wayland`-only).
 
-Batch builds skip unsupported combinations and fail if no compatible targets remain. Single-distribution builds reject unsupported combinations. An explicit Zygone selection never falls back to Anland. The weekly rolling release continues to use Anland.
+Batch builds skip unsupported combinations and fail if no compatible targets remain. Single-distribution builds reject unsupported combinations. An explicit Zygone selection never falls back to Anland. The weekly rolling release (`droidspaces-rootfs-all-wayland`) publishes both Anland Wayland (8 desktops) and Zygone Wayland (7 desktops).
 
 | Desktop | Description |
 | --- | --- |
@@ -31,7 +31,7 @@ Batch builds skip unsupported combinations and fail if no compatible targets rem
 | `KDE mobile` | Touch-first Plasma Mobile; supports `anland-wayland` and `zygone-wayland` (`x11` auto-upgrades to `anland-wayland`). |
 | `GNOME` | A full Wayland desktop on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM supporting `anland-wayland` and `zygone-wayland` (no X11). Includes a terminal, file manager, settings, keyring, portal, and common document/media apps. |
 | `Anland Next` | An Anland session with rootless Xwayland and mini-wm, without a full desktop; Wayland only. |
-| `Niri`, `Hyprland`, `Mango`, `Denial` | Wayland compositors on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM, providing a basic terminal, XDG portal, audio, and fonts without a full desktop application set. All four support `anland-wayland`. Zygone builds currently offer Niri on Fedora 43/44/45 and Arch, and Hyprland on Debian 13, Ubuntu 26.04, and Arch. See [Desktops and Anland](desktop-and-anland.md). |
+| `Niri`, `Hyprland`, `Mango`, `Denial` | Wayland compositors on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM, providing a basic terminal, XDG portal, audio, and fonts without a full desktop application set. All four support both `anland-wayland` and `zygone-wayland` on all 6 distributions (`Denial` runs nested via `--backend winit` under Zygone). See [Desktop Startup and Wayland (Anland / Zygone)](desktop-and-anland.md). |
 
 ## Workflow inputs
 
@@ -42,7 +42,7 @@ Batch builds skip unsupported combinations and fail if no compatible targets rem
 | `desktop` | `none`, `KDE`, `KDE mobile`, `GNOME`, `Anland Next`, `Niri`, `Hyprland`, `Mango`, `Denial`; default `KDE` | Selects the primary desktop, i.e. the one that autostarts; `none` is command-line only. |
 | `extra_desktops` | Comma-separated desktop names, e.g. `Niri,Hyprland`; empty by default | Build additional desktops alongside the primary desktop. Targets are filtered separately for each desktop. `none` cannot be combined with other desktops. |
 | `desktop_autostart` | `true` / `false`; default `true` | Installs the desktop startup service; automatically disabled with a log notice when `desktop` is `none`. |
-| `display_backend` | `x11` / `anland-wayland` / `zygone-wayland` | Defaults to `anland-wayland` in the Chinese workflow and `x11` in the English workflow; `x11` auto-upgrades to `anland-wayland` on Wayland-only targets/desktops; `zygone-wayland` supports `KDE`/`KDE mobile`/`GNOME` on `Debian-13`, `Ubuntu-26`, `Fedora-43/44/45`, and `Arch`, `Niri` on `Fedora-43/44/45` and `Arch`, and `Hyprland` on `Debian-13`, `Ubuntu-26`, and `Arch`. |
+| `display_backend` | `x11` / `anland-wayland` / `zygone-wayland` | Defaults to `anland-wayland` in the Chinese workflow and `x11` in the English workflow; `x11` auto-upgrades to `anland-wayland` on Wayland-only targets/desktops; `zygone-wayland` supports `KDE`, `KDE mobile`, `GNOME`, `Niri`, `Hyprland`, `Mango`, and `Denial` on `Debian-13`, `Ubuntu-26`, `Fedora-43/44/45`, and `Arch`. |
 | `PulseAudio` | `socket` / `tcp` / `none`; default `socket` | X11 audio forwarding; both `anland-wayland` and `zygone-wayland` force this to `none`. |
 | `enable_zh_tz` | `true` / `false` | Installs Chinese locale and Shanghai timezone; defaults differ by workflow. |
 | `enable_mesa` | `true` / `false`; default `true` | Adds Snapdragon GPU/Mesa support. |
@@ -55,7 +55,7 @@ Batch builds skip unsupported combinations and fail if no compatible targets rem
 | `enable_kfgj` | `true` / `false`; default `false` | Installs development tools such as compilers, CMake, and Python. |
 | `enable_zip` | `true` / `false`; default `true` | Installs common compression tools. |
 | `enable_docker` | `true` / `false`; default `false` | Installs Docker packages in the RootFS. |
-| `wayland_package_repository` | Public `owner/repository`; default `Goldzxcbug/droidspaces-package` | Selects the source for prebuilt Anland package Releases. |
+| `wayland_package_repository` | Public `owner/repository`; default `Goldzxcbug/droidspaces-package` | Selects the source for prebuilt Wayland (Anland and Zygone compositor) package Releases. |
 
 For exact defaults, see `.github/workflows/build-rootfs-releases-en.yml` and `build-rootfs-releases.yml`. `enable_systemd257` is experimental and adds build time. Systems already at systemd 257 or older skip installation; details are in the [script guide](../../scripts/README_english.md).
 

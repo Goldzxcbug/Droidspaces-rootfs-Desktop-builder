@@ -12,7 +12,7 @@ Subscribe to the rolling desktop feed in Droidspaces: [Chinese RootFS (GitHub)](
 
 ## What it provides
 
-- Eight distribution targets, with X11 and Anland Wayland support depending on the selected profile and distribution.
+- Eight distribution targets, with X11, Anland Wayland, and Zygone Wayland support depending on the selected profile and distribution.
 - Optional Chinese locale, Fcitx5, Google Chrome, Snapdragon GPU support, audio forwarding, development tools, and Docker.
 - Automatic GitHub Release publishing, desktop session startup, USB management, and the `dstui` maintenance menu.
 - TUI and maintenance installers fetched and verified from the `Gold-bug-tui` Release during the build.
@@ -22,13 +22,13 @@ Subscribe to the rolling desktop feed in Droidspaces: [Chinese RootFS (GitHub)](
 - [Documentation index and desktop screenshots](docs/en/README.md)
 - [Build with Actions and import into Droidspaces](docs/en/quick-start.md)
 - [Supported distributions and build options](docs/en/build-options.md)
-- [Desktop startup and Anland Wayland setup](docs/en/desktop-and-anland.md)
+- [Desktop startup and Wayland (Anland / Zygone) setup](docs/en/desktop-and-anland.md)
 - [TUI, USB, firmware, and local builds](docs/en/advanced-usage.md)
 - [Script maintenance guide](scripts/README_english.md)
 
 ## Targets
 
-`Debian-13`, `Ubuntu-24`, `Ubuntu-25`, `Ubuntu-26`, `Fedora-43`, `Fedora-44`, `Fedora-45`, and `Arch`. GNOME, Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM. See the [build options guide](docs/en/build-options.md) for desktop and display-backend compatibility.
+`Debian-13`, `Ubuntu-24`, `Ubuntu-25`, `Ubuntu-26`, `Fedora-43`, `Fedora-44`, `Fedora-45`, and `Arch`. GNOME, Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM, and all 6 distributions support `zygone-wayland` (with Denial running nested via `--backend winit`; only `Anland Next` is Anland-only). See the [build options guide](docs/en/build-options.md) for desktop and display-backend compatibility.
 
 ## Acknowledgements
 

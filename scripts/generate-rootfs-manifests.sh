@@ -59,7 +59,19 @@ declare -A distro_detail_en=(
   [Fedora-45]='Based on Fedora 45 for ARM64, with DNF tools, networking, and SSH support'
   [Arch]='Based on rolling Arch Linux ARM, with Pacman, networking, and SSH support'
 )
-declare -A desktop_detail_zh=(
+declare -A backend_file_label=(
+  [anland-wayland]='Wayland'
+  [zygone-wayland]='Zygone'
+)
+declare -A backend_name_zh=(
+  [anland-wayland]='Anland Wayland'
+  [zygone-wayland]='Zygone Wayland'
+)
+declare -A backend_name_en=(
+  [anland-wayland]='Anland Wayland'
+  [zygone-wayland]='Zygone Wayland'
+)
+declare -A anland_desktop_detail_zh=(
   [kde]='集成 Plasma 桌面、Anland 专用 KWin/Xwayland、Dolphin 文件管理器、Konsole 终端和系统设置'
   [kde-mobile]='集成面向触屏的 Plasma Mobile、Maliit 屏幕键盘、Angelfish 浏览器和 Anland Wayland 会话'
   [gnome]='集成 GNOME Shell、Mutter、设置中心、文件管理器、终端、密钥环和常用桌面应用'
@@ -69,7 +81,7 @@ declare -A desktop_detail_zh=(
   [mango]='提供 Mango 合成器、Wayland 门户、Rofi 菜单、终端、音频服务和常用字体，不预装完整桌面套件'
   [denial]='提供 Denial 合成器、Wayland 门户、Alacritty 终端、Fuzzel 启动器和 PipeWire 音频基础环境'
 )
-declare -A desktop_detail_en=(
+declare -A anland_desktop_detail_en=(
   [kde]='Includes the Plasma desktop, Anland-patched KWin/Xwayland, Dolphin file manager, Konsole terminal, and system settings'
   [kde-mobile]='Includes touch-focused Plasma Mobile, the Maliit on-screen keyboard, Angelfish browser, and an Anland Wayland session'
   [gnome]='Includes GNOME Shell, Mutter, Settings, Files, Terminal, keyring integration, and common desktop applications'
@@ -78,6 +90,24 @@ declare -A desktop_detail_en=(
   [hyprland]='Provides the Hyprland compositor, Wayland portals, Kitty terminal, file manager, audio services, and common fonts'
   [mango]='Provides the Mango compositor, Wayland portals, Rofi menu, terminal, audio services, and common fonts without a full desktop suite'
   [denial]='Provides the Denial compositor, Wayland portals, Alacritty terminal, Fuzzel launcher, and a PipeWire audio base'
+)
+declare -A zygone_desktop_detail_zh=(
+  [kde]='集成原生 Plasma 桌面、KWin Wayland、Dolphin 文件管理器、Konsole 终端和系统设置，通过 Zygone Wayland 会话运行'
+  [kde-mobile]='集成面向触屏的 Plasma Mobile、Maliit 屏幕键盘、Angelfish 浏览器和 Zygone Wayland 会话'
+  [gnome]='集成原生 GNOME Shell、Mutter、设置中心、文件管理器、终端、密钥环和常用桌面应用，通过 Zygone Wayland 会话运行'
+  [niri]='提供原生 Niri 平铺合成器、Wayland 门户、终端、状态栏、音频服务和常用字体，通过 Zygone Wayland 运行，不预装完整桌面套件'
+  [hyprland]='提供原生 Hyprland 合成器、Wayland 门户、Kitty 终端、文件管理器、音频服务和常用字体，通过 Zygone Wayland 运行'
+  [mango]='提供原生 Mango 合成器、Wayland 门户、Rofi 菜单、终端、音频服务和常用字体，通过 Zygone Wayland 运行，不预装完整桌面套件'
+  [denial]='提供基于 winit 嵌套后端的 Denial 合成器、Wayland 门户、Alacritty 终端、Fuzzel 启动器和 PipeWire 音频基础环境，通过 Zygone Wayland 运行'
+)
+declare -A zygone_desktop_detail_en=(
+  [kde]='Includes the stock Plasma desktop, KWin Wayland, Dolphin file manager, Konsole terminal, and system settings running on a Zygone Wayland session'
+  [kde-mobile]='Includes touch-focused Plasma Mobile, the Maliit on-screen keyboard, Angelfish browser, and a Zygone Wayland session'
+  [gnome]='Includes stock GNOME Shell, Mutter, Settings, Files, Terminal, keyring integration, and common desktop applications running on a Zygone Wayland session'
+  [niri]='Provides the stock Niri tiling compositor, Wayland portals, terminal, status bar, audio services, and common fonts on Zygone Wayland without a full desktop suite'
+  [hyprland]='Provides the stock Hyprland compositor, Wayland portals, Kitty terminal, file manager, audio services, and common fonts on Zygone Wayland'
+  [mango]='Provides the stock Mango compositor, Wayland portals, Rofi menu, terminal, audio services, and common fonts on Zygone Wayland without a full desktop suite'
+  [denial]='Provides the Denial compositor using the nested winit backend, Wayland portals, Alacritty terminal, Fuzzel launcher, and a PipeWire audio base on Zygone Wayland'
 )
 
 if ! matrix_rows="$(jq -er '
@@ -88,8 +118,8 @@ if ! matrix_rows="$(jq -er '
     then .value[]
     else error("无效的语言或空构建矩阵")
     end
-  | if (.template | slug) and (.desktop | slug) and .display_backend == "anland-wayland"
-    then [$language, .template, .desktop] | @tsv
+  | if (.template | slug) and (.desktop | slug) and (.display_backend == "anland-wayland" or .display_backend == "zygone-wayland")
+    then [$language, .template, .desktop, .display_backend] | @tsv
     else error("无效的 Wayland 构建矩阵项")
     end
 ' <<<"$MATRIX")"; then
@@ -99,17 +129,21 @@ fi
 
 arch=aarch64
 declare -A expected_files=() archive_paths=()
-while IFS=$'\t' read -r language distro desktop; do
-  if [[ -z "${distro_name[$distro]:-}" || -z "${desktop_name[$desktop]:-}" ]]; then
-    echo "矩阵包含未知的发行版或桌面：$distro/$desktop" >&2
+while IFS=$'\t' read -r language distro desktop backend; do
+  if [[ -z "${distro_name[$distro]:-}" || -z "${desktop_name[$desktop]:-}" || -z "${backend_file_label[$backend]:-}" ]]; then
+    echo "矩阵包含未知的发行版、桌面或显示后端：$distro/$desktop/$backend" >&2
     exit 1
   fi
-  file="$distro-$desktop-Wayland-Droidspaces-rootfs-$arch-$BUILD_ID-$language.tar.xz"
+  if [[ "$backend" == zygone-wayland && -z "${zygone_desktop_detail_zh[$desktop]:-}" ]]; then
+    echo "Zygone Wayland 不支持桌面：$desktop" >&2
+    exit 1
+  fi
+  file="$distro-$desktop-${backend_file_label[$backend]}-Droidspaces-rootfs-$arch-$BUILD_ID-$language.tar.xz"
   if [[ -n "${expected_files[$file]:-}" ]]; then
     echo "矩阵包含重复的镜像：$file" >&2
     exit 1
   fi
-  expected_files["$file"]="$language $distro $desktop"
+  expected_files["$file"]="$language $distro $desktop $backend"
 done <<<"$matrix_rows"
 
 # 下载时保留各任务的 artifact 目录，以便发现重名资产。
@@ -141,16 +175,26 @@ mkdir -p -- "$(dirname -- "$OUTPUT")"
 output_tmp="$(mktemp -- "$OUTPUT.XXXXXXXX")"
 trap 'rm -f -- "$output_tmp"' EXIT
 for file in "${!expected_files[@]}"; do
-  read -r language distro desktop <<< "${expected_files[$file]}"
+  read -r language distro desktop backend <<< "${expected_files[$file]}"
   path="${archive_paths[$file]}"
   sha256="$(sha256sum < "$path")"
   size_bytes="$(stat -c %s -- "$path")"
   if [[ "$language" == zh ]]; then
-    name="${distro_name[$distro]} - ${desktop_label[$desktop]}（Anland Wayland）"
-    description="${distro_detail_zh[$distro]}；${desktop_detail_zh[$desktop]}。镜像已配置 Droidspaces 桌面自启动，并启用高通 Adreno/Mesa 支持。"
+    if [[ "$backend" == zygone-wayland ]]; then
+      detail="${zygone_desktop_detail_zh[$desktop]}"
+    else
+      detail="${anland_desktop_detail_zh[$desktop]}"
+    fi
+    name="${distro_name[$distro]} - ${desktop_label[$desktop]}（${backend_name_zh[$backend]}）"
+    description="${distro_detail_zh[$distro]}；${detail}。镜像已配置 Droidspaces 桌面自启动，并启用高通 Adreno/Mesa 支持。"
   else
-    name="${distro_name[$distro]} - ${desktop_name[$desktop]} (Anland Wayland)"
-    description="${distro_detail_en[$distro]}; ${desktop_detail_en[$desktop]}. The image enables Droidspaces desktop autostart and Qualcomm Adreno/Mesa support."
+    if [[ "$backend" == zygone-wayland ]]; then
+      detail="${zygone_desktop_detail_en[$desktop]}"
+    else
+      detail="${anland_desktop_detail_en[$desktop]}"
+    fi
+    name="${distro_name[$distro]} - ${desktop_name[$desktop]} (${backend_name_en[$backend]})"
+    description="${distro_detail_en[$distro]}; ${detail}. The image enables Droidspaces desktop autostart and Qualcomm Adreno/Mesa support."
   fi
   jq -n \
     --arg author 'Gold bug' \

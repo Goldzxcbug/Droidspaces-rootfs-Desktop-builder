@@ -1,6 +1,6 @@
 [Documentation index](README.md) · [Project home](../../README_english.md)
 
-# Desktop Startup and Anland Wayland
+# Desktop Startup and Wayland (Anland / Zygone)
 
 ## Desktop auto-start
 
@@ -14,11 +14,13 @@ When `desktop_autostart` is enabled, the RootFS installs `desktop-session.servic
 | GNOME + Anland Wayland / Zygone | `gnome-session --session=gnome` |
 | Anland Next | `/usr/bin/anland-session` |
 | Niri + Anland Wayland | `/usr/bin/niri-anland` |
-| Niri + Zygone (Fedora 43/44/45, Arch) | `start-desktop-session` |
+| Niri + Zygone | `start-desktop-session` |
 | Hyprland + Anland Wayland | `/usr/bin/hyprland-anland` |
-| Hyprland + Zygone (Debian 13, Ubuntu 26.04, Arch) | `start-desktop-session` |
-| Mango | `/usr/bin/mango-anland` |
-| Denial | `/usr/bin/denial-anland` |
+| Hyprland + Zygone | `start-desktop-session` |
+| Mango + Anland Wayland | `/usr/bin/mango-anland` |
+| Mango + Zygone | `start-desktop-session` |
+| Denial + Anland Wayland | `/usr/bin/denial-anland` |
+| Denial + Zygone | `start-desktop-session` |
 
 After an unexpected exit, systemd retries after 2 seconds. More than 5 failures within 60 seconds pauses retries. A normal exit does not restart the session.
 
@@ -51,11 +53,13 @@ Start the container and log in as the normal user. For KDE run `startplasma-wayl
 
 ### Zygone host setup and usage
 
-The `zygone-wayland` display backend runs stock Wayland desktops and compositors directly from official ARM64 distribution repositories (no third-party COPR/AUR and no Anland patched packages):
+The `zygone-wayland` display backend runs stock Wayland desktops and compositors without Anland patched packages. For compositors not packaged in official distribution repositories, prebuilt stock ARM64 packages from [`droidspaces-package`](https://github.com/Goldzxcbug/droidspaces-package) are installed via `install-zygone-compositor`:
 
-- `KDE`, `KDE mobile`, `GNOME`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch.
-- `Niri`: Fedora 43/44/45 and Arch (upstream `niri` + `xwayland-satellite` with default `config.kdl`).
-- Hyprland builds on Debian 13, Ubuntu 26.04, and Arch use the official distribution packages for Hyprland, its desktop portal, and Xwayland. Only the Debian 13 Zygone Hyprland build enables [Debian Backports](https://packages.debian.org/trixie-backports/arm64/hyprland). Ubuntu 26.04 uses [Universe](https://packages.ubuntu.com/resolute/hyprland) and binds `Super+R` to Fuzzel by default. Arch uses `extra`.
+- `KDE`, `KDE mobile`, `GNOME`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch (from official distribution repositories).
+- `Niri`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch. Fedora 43/44/45 and Arch install upstream `niri` + `xwayland-satellite` from official repositories; Debian 13 and Ubuntu 26 install prebuilt stock `niri` + `xwayland-satellite` via `install-zygone-compositor niri` from the `anland-niri-packages` Release.
+- `Hyprland`: Debian 13, Ubuntu 26.04, Fedora 43/44/45, and Arch. Debian 13 uses [Debian Backports](https://packages.debian.org/trixie-backports/arm64/hyprland), Ubuntu 26.04 uses [Universe](https://packages.ubuntu.com/resolute/hyprland) (binding `Super+R` to Fuzzel by default), and Arch uses `extra`; Fedora 43/44/45 install prebuilt stock Hyprland via `install-zygone-compositor hyprland` from the `anland-hyprland-packages` Release. Only the Debian 13 Zygone Hyprland build enables `trixie-backports`.
+- `Mango`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch. All 6 distributions install prebuilt stock `/usr/bin/mango` and `/etc/mango/config.conf` via `install-zygone-compositor mango` from the `anland-mango-packages` Release alongside distribution Xwayland.
+- `Denial`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch. All 6 distributions install prebuilt packages and the `/usr/bin/denial-zygone` launcher (which runs `dbus-run-session deniald --backend winit --wayland` nested against host `/run/zygone/wayland-0`) via `install-zygone-compositor denial` from the `anland-denial-packages` Release alongside distribution Xwayland and `dbus-run-session` (only `Anland Next` is Anland-only).
 
 1. **Host preparation**: Install the Zygone KernelSU/Magisk module (`v1.3.0+`) on Android, ensure `zygone daemon` is running, and verify host readiness with `zygone check`.
 2. **Container bind mount**: Zygone RootFS archives ship a generated `container.config` with `enable_anland=0`, `enable_termux_x11=0`, `enable_pulseaudio=0`, and the required bind mount:

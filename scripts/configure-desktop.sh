@@ -89,44 +89,11 @@ if [[ "$desktop" == kde && "$backend" == x11 && "$ID" =~ ^(arch|archarm|archlinu
     echo "Arch Linux 不支持 KDE X11；请使用 Anland Wayland 或 Zygone。" >&2
     exit 1
 fi
-if [[ "$desktop" == kde-mobile && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
-    echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-    exit 1
-fi
-if [[ "$desktop" == gnome && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
+if [[ "$desktop" =~ ^(kde-mobile|gnome|niri|hyprland|mango|denial)$ && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
 if [[ "$desktop" == anland-next && "$backend" != anland-wayland ]]; then
-    echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-    exit 1
-fi
-if [[ "$desktop" == niri ]]; then
-    if [[ "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-        exit 1
-    fi
-    if [[ "$backend" == zygone-wayland && ! "${ID:-}" =~ ^(fedora|arch|archarm|archlinux)$ ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
-        exit 1
-    fi
-fi
-if [[ "$desktop" == hyprland ]]; then
-    if [[ "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-        exit 1
-    fi
-    if [[ "$backend" == zygone-wayland ]]; then
-        case "${ID:-}:${VERSION_ID:-}" in
-            debian:13*|ubuntu:26.04*|arch:*|archarm:*|archlinux:*) ;;
-            *)
-                echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown} ${VERSION_ID:-})" >&2
-                exit 1
-                ;;
-        esac
-    fi
-fi
-if [[ "$desktop" =~ ^(mango|denial)$ && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
@@ -173,6 +140,10 @@ if [[ "$desktop" == hyprland && "$backend" == zygone-wayland && "${ID:-}" == ubu
         install -Dm0644 "$hypr_default" "$hypr_config"
         sed -i 's/^\$menu = hyprlauncher$/$menu = fuzzel/' "$hypr_config"
     fi
+fi
+
+if [[ "$desktop" == mango && "$backend" == zygone-wayland && ! -e "$rootfs/home/$username/.config/mango/config.conf" && -s "$rootfs/etc/mango/config.conf" ]]; then
+    install -Dm0644 "$rootfs/etc/mango/config.conf" "$rootfs/home/$username/.config/mango/config.conf"
 fi
 
 if [[ "${ENABLE_srf_ARG:-false}" == true ]]; then

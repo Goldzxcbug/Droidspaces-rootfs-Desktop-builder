@@ -60,7 +60,7 @@ jobs:
           printf 'build_time=%s\n' "$build_time" >> "$GITHUB_OUTPUT"
 
   build-zh:
-    name: 构建中文 RootFS
+    name: 构建中文 RootFS（Anland Wayland）
     if: ${{ inputs.sync_cnb_only != true }}
     needs: prepare
     uses: ./.github/workflows/build-rootfs-core.yml
@@ -89,7 +89,7 @@ jobs:
       publish_release: false
 
   build-en:
-    name: 构建英文 RootFS
+    name: 构建英文 RootFS（Anland Wayland）
     if: ${{ inputs.sync_cnb_only != true }}
     needs: prepare
     uses: ./.github/workflows/build-rootfs-core.yml
@@ -117,9 +117,67 @@ jobs:
       asset_variant: en
       publish_release: false
 
+  build-zygone-zh:
+    name: 构建中文 RootFS（Zygone Wayland）
+    if: ${{ inputs.sync_cnb_only != true }}
+    needs: prepare
+    uses: ./.github/workflows/build-rootfs-core.yml
+    with:
+      ui_language: zh
+      build_target: all-wayland
+      custom_username: Gold
+      desktop: all-wayland
+      desktop_autostart: true
+      display_backend: zygone-wayland
+      PulseAudio: none
+      enable_zh_tz: true
+      enable_mesa: true
+      nosnap: true
+      enable_systemd257: false
+      enable_chrome: true
+      enable_srf: true
+      enable_binfmt: false
+      enable_yj: true
+      enable_kfgj: false
+      enable_zip: true
+      enable_docker: false
+      wayland_package_repository: Goldzxcbug/droidspaces-package
+      build_id: ${{ needs.prepare.outputs.build_id }}
+      asset_variant: zh
+      publish_release: false
+
+  build-zygone-en:
+    name: 构建英文 RootFS（Zygone Wayland）
+    if: ${{ inputs.sync_cnb_only != true }}
+    needs: prepare
+    uses: ./.github/workflows/build-rootfs-core.yml
+    with:
+      ui_language: en
+      build_target: all-wayland
+      custom_username: Gold
+      desktop: all-wayland
+      desktop_autostart: true
+      display_backend: zygone-wayland
+      PulseAudio: none
+      enable_zh_tz: false
+      enable_mesa: true
+      nosnap: false
+      enable_systemd257: false
+      enable_chrome: true
+      enable_srf: false
+      enable_binfmt: false
+      enable_yj: true
+      enable_kfgj: false
+      enable_zip: true
+      enable_docker: false
+      wayland_package_repository: Goldzxcbug/droidspaces-package
+      build_id: ${{ needs.prepare.outputs.build_id }}
+      asset_variant: en
+      publish_release: false
+
   release:
     name: 更新 GitHub 滚动 Release
-    needs: [prepare, build-zh, build-en]
+    needs: [prepare, build-zh, build-en, build-zygone-zh, build-zygone-en]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -135,11 +193,18 @@ jobs:
         env:
           BUILD_ID: ${{ needs.prepare.outputs.build_id }}
           BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
-          BUILD_MATRIX_ZH: ${{ needs.build-zh.outputs.matrix }}
-          BUILD_MATRIX_EN: ${{ needs.build-en.outputs.matrix }}
+          BUILD_MATRIX_ANLAND_ZH: ${{ needs.build-zh.outputs.matrix }}
+          BUILD_MATRIX_ANLAND_EN: ${{ needs.build-en.outputs.matrix }}
+          BUILD_MATRIX_ZYGONE_ZH: ${{ needs.build-zygone-zh.outputs.matrix }}
+          BUILD_MATRIX_ZYGONE_EN: ${{ needs.build-zygone-en.outputs.matrix }}
         run: |
           set -euo pipefail
-          matrix="$(jq -cn --argjson zh "$BUILD_MATRIX_ZH" --argjson en "$BUILD_MATRIX_EN" '{zh:$zh,en:$en}')"
+          matrix="$(jq -cn \
+            --argjson anland_zh "$BUILD_MATRIX_ANLAND_ZH" \
+            --argjson zygone_zh "$BUILD_MATRIX_ZYGONE_ZH" \
+            --argjson anland_en "$BUILD_MATRIX_ANLAND_EN" \
+            --argjson zygone_en "$BUILD_MATRIX_ZYGONE_EN" \
+            '{zh: ($anland_zh + $zygone_zh), en: ($anland_en + $zygone_en)}')"
           bash scripts/generate-rootfs-manifests.sh \
             --assets downloaded-rootfs \
             --matrix "$matrix" \
@@ -160,9 +225,10 @@ jobs:
           cat > "$notes_file" <<'EOF'
           ## English
 
-          Rolling ARM64 RootFS collection for Droidspaces:
+          Rolling ARM64 Wayland RootFS collection for Droidspaces:
           - Distributions: Debian 13, Ubuntu 26.04, Fedora 44, Fedora 45, and Arch Linux.
-          - Anland Wayland desktops: KDE Plasma, KDE Plasma Mobile, GNOME, Anland Next, Niri, Hyprland, Mango, and Denial.
+          - Anland Wayland desktops (8): KDE Plasma, KDE Plasma Mobile, GNOME, Anland Next, Niri, Hyprland, Mango, and Denial.
+          - Zygone Wayland desktops (7): KDE Plasma, KDE Plasma Mobile, GNOME, Niri, Hyprland, Mango, and Denial.
 
           The archives are available in Chinese and English. Use `rootfs_en.json` or `rootfs_zh.json` as the subscription manifest in Droidspaces RootFS management. The manifests include version, file size, SHA-256 checksum, and download URL for each image.
 
@@ -170,9 +236,10 @@ jobs:
 
           ## 中文
 
-          面向 Droidspaces 的 ARM64 滚动 RootFS 集合：
+          面向 Droidspaces 的 ARM64 Wayland 滚动 RootFS 集合：
           - 发行版：Debian 13、Ubuntu 26.04、Fedora 44、Fedora 45 和 Arch Linux。
-          - Anland Wayland 桌面：KDE Plasma、KDE Plasma Mobile、GNOME、Anland Next、Niri、Hyprland、Mango 和 Denial。
+          - Anland Wayland 桌面（8 种）：KDE Plasma、KDE Plasma Mobile、GNOME、Anland Next、Niri、Hyprland、Mango 和 Denial。
+          - Zygone Wayland 桌面（7 种）：KDE Plasma、KDE Plasma Mobile、GNOME、Niri、Hyprland、Mango 和 Denial。
 
           压缩包提供中文和英文版本。在 Droidspaces RootFS 管理中添加 `rootfs_zh.json` 或 `rootfs_en.json` 订阅清单即可。清单包含每个镜像的版本、文件大小、SHA-256 校验值和下载地址。
 
@@ -266,7 +333,7 @@ jobs:
   sync-cnb:
     name: 同步中文资产到 CNB
     if: ${{ inputs.sync_cnb == true && inputs.sync_cnb_only != true && inputs.verify_only != true }}
-    needs: [prepare, build-zh, release]
+    needs: [prepare, build-zh, build-zygone-zh, release]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -282,10 +349,14 @@ jobs:
         env:
           CNB_REPO: ${{ vars.CNB_REPO }}
           BUILD_ID: ${{ needs.prepare.outputs.build_id }}
-          BUILD_MATRIX_ZH: ${{ needs.build-zh.outputs.matrix }}
+          BUILD_MATRIX_ANLAND_ZH: ${{ needs.build-zh.outputs.matrix }}
+          BUILD_MATRIX_ZYGONE_ZH: ${{ needs.build-zygone-zh.outputs.matrix }}
         run: |
           set -euo pipefail
-          matrix="$(jq -cn --argjson zh "$BUILD_MATRIX_ZH" '{zh:$zh}')"
+          matrix="$(jq -cn \
+            --argjson anland_zh "$BUILD_MATRIX_ANLAND_ZH" \
+            --argjson zygone_zh "$BUILD_MATRIX_ZYGONE_ZH" \
+            '{zh: ($anland_zh + $zygone_zh)}')"
           bash scripts/generate-rootfs-manifests.sh \
             --assets downloaded-rootfs \
             --matrix "$matrix" \

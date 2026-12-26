@@ -182,38 +182,168 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: 下载全部构建产物
-        uses: actions/download-artifact@v7
-        with:
-          pattern: '*-rootfs'
-          merge-multiple: false
-          path: downloaded-rootfs
-
-      - name: 生成双语索引
-        env:
-          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
-          BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
-          BUILD_MATRIX_ANLAND_ZH: ${{ needs.build-zh.outputs.matrix }}
-          BUILD_MATRIX_ANLAND_EN: ${{ needs.build-en.outputs.matrix }}
-          BUILD_MATRIX_ZYGONE_ZH: ${{ needs.build-zygone-zh.outputs.matrix }}
-          BUILD_MATRIX_ZYGONE_EN: ${{ needs.build-zygone-en.outputs.matrix }}
+      - name: 释放运行器磁盘空间
         run: |
           set -euo pipefail
-          matrix="$(jq -cn \
-            --argjson anland_zh "$BUILD_MATRIX_ANLAND_ZH" \
-            --argjson zygone_zh "$BUILD_MATRIX_ZYGONE_ZH" \
-            --argjson anland_en "$BUILD_MATRIX_ANLAND_EN" \
-            --argjson zygone_en "$BUILD_MATRIX_ZYGONE_EN" \
-            '{zh: ($anland_zh + $zygone_zh), en: ($anland_en + $zygone_en)}')"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h
+
+      - name: 确保滚动 tag 与 Release 存在
+        if: ${{ inputs.verify_only != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag_ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG"
+          if gh api "$tag_ref" >/dev/null 2>&1; then
+            echo "更新已有滚动 tag：$RELEASE_TAG"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA" -F force=true
+          else
+            echo "创建滚动 tag：$RELEASE_TAG"
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA"
+          fi
+
+          release_list="$RUNNER_TEMP/rootfs-releases.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$release_list"
+          if ! jq -e --arg tag "$RELEASE_TAG" 'any(.[]; .tag_name == $tag)' "$release_list" >/dev/null; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Droidspaces 全桌面 Wayland RootFS" \
+              --notes "正在上传构建产物..." \
+              --draft \
+              --latest=false
+          fi
+
+      - name: 下载批次 1/4（Anland 中文）
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-anland-wayland-zh-rootfs'
+          merge-multiple: false
+          path: downloaded-batch
+
+      - name: 校验并上传批次 1/4（Anland 中文）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
+          BATCH_MATRIX: ${{ needs.build-zh.outputs.matrix }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          mkdir -p partial-manifests
+          matrix="$(jq -cn --argjson rows "$BATCH_MATRIX" '{zh: $rows}')"
           bash scripts/generate-rootfs-manifests.sh \
-            --assets downloaded-rootfs \
+            --assets downloaded-batch \
             --matrix "$matrix" \
             --build-id "$BUILD_ID" \
             --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
-            --output release-assets/rootfs.json
+            --output partial-manifests/anland-zh.json
+          if [[ "$VERIFY_ONLY" != true ]]; then
+            mapfile -t archives < <(find downloaded-batch -type f -name '*.tar.xz' | sort)
+            gh release upload "$RELEASE_TAG" "${archives[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          rm -rf downloaded-batch
+
+      - name: 下载批次 2/4（Anland 英文）
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-anland-wayland-en-rootfs'
+          merge-multiple: false
+          path: downloaded-batch
+
+      - name: 校验并上传批次 2/4（Anland 英文）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
+          BATCH_MATRIX: ${{ needs.build-en.outputs.matrix }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          matrix="$(jq -cn --argjson rows "$BATCH_MATRIX" '{en: $rows}')"
+          bash scripts/generate-rootfs-manifests.sh \
+            --assets downloaded-batch \
+            --matrix "$matrix" \
+            --build-id "$BUILD_ID" \
+            --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+            --output partial-manifests/anland-en.json
+          if [[ "$VERIFY_ONLY" != true ]]; then
+            mapfile -t archives < <(find downloaded-batch -type f -name '*.tar.xz' | sort)
+            gh release upload "$RELEASE_TAG" "${archives[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          rm -rf downloaded-batch
+
+      - name: 下载批次 3/4（Zygone 中文）
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-zygone-wayland-zh-rootfs'
+          merge-multiple: false
+          path: downloaded-batch
+
+      - name: 校验并上传批次 3/4（Zygone 中文）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
+          BATCH_MATRIX: ${{ needs.build-zygone-zh.outputs.matrix }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          matrix="$(jq -cn --argjson rows "$BATCH_MATRIX" '{zh: $rows}')"
+          bash scripts/generate-rootfs-manifests.sh \
+            --assets downloaded-batch \
+            --matrix "$matrix" \
+            --build-id "$BUILD_ID" \
+            --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+            --output partial-manifests/zygone-zh.json
+          if [[ "$VERIFY_ONLY" != true ]]; then
+            mapfile -t archives < <(find downloaded-batch -type f -name '*.tar.xz' | sort)
+            gh release upload "$RELEASE_TAG" "${archives[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          rm -rf downloaded-batch
+
+      - name: 下载批次 4/4（Zygone 英文）
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-zygone-wayland-en-rootfs'
+          merge-multiple: false
+          path: downloaded-batch
+
+      - name: 校验并上传批次 4/4（Zygone 英文）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
+          BATCH_MATRIX: ${{ needs.build-zygone-en.outputs.matrix }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          matrix="$(jq -cn --argjson rows "$BATCH_MATRIX" '{en: $rows}')"
+          bash scripts/generate-rootfs-manifests.sh \
+            --assets downloaded-batch \
+            --matrix "$matrix" \
+            --build-id "$BUILD_ID" \
+            --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+            --output partial-manifests/zygone-en.json
+          if [[ "$VERIFY_ONLY" != true ]]; then
+            mapfile -t archives < <(find downloaded-batch -type f -name '*.tar.xz' | sort)
+            gh release upload "$RELEASE_TAG" "${archives[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          rm -rf downloaded-batch
+
+      - name: 合并双语索引并生成发布说明
+        env:
+          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
+          BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          jq -s 'add | sort_by(.language, .distro, .name, .architecture)' \
+            partial-manifests/anland-zh.json \
+            partial-manifests/anland-en.json \
+            partial-manifests/zygone-zh.json \
+            partial-manifests/zygone-en.json \
+            > release-assets/rootfs.json
           jq 'map(select(.language == "zh"))' release-assets/rootfs.json > release-assets/rootfs_zh.json
           jq 'map(select(.language == "en"))' release-assets/rootfs.json > release-assets/rootfs_en.json
-          find downloaded-rootfs -type f -name '*.tar.xz' -exec mv -t release-assets -- {} +
 
           total_count="$(jq 'length' release-assets/rootfs.json)"
           zh_count="$(jq 'length' release-assets/rootfs_zh.json)"
@@ -261,58 +391,23 @@ jobs:
           } >> "$notes_file"
           echo "ROOTFS_RELEASE_NOTES_FILE=$notes_file" >> "$GITHUB_ENV"
 
-      - name: 创建或更新滚动 Release
+      - name: 上传索引、删除旧资产并发布 Release
         if: ${{ inputs.verify_only != true }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          release_notes="$(cat "$ROOTFS_RELEASE_NOTES_FILE")"
-          tag_ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG"
-          if gh api "$tag_ref" >/dev/null 2>&1; then
-            echo "更新已有滚动 tag：$RELEASE_TAG"
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
-              -f sha="$GITHUB_SHA" -F force=true
-          else
-            echo "创建滚动 tag：$RELEASE_TAG"
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA"
-          fi
-
-          release_list="$RUNNER_TEMP/rootfs-releases.json"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$release_list"
-          if ! jq -e --arg tag "$RELEASE_TAG" 'any(.[]; .tag_name == $tag)' "$release_list" >/dev/null; then
-            gh release create "$RELEASE_TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Droidspaces 全桌面 Wayland RootFS" \
-              --notes "$release_notes" \
-              --draft \
-              --latest=false
-          fi
-
-      - name: 上传 RootFS 资产
-        if: ${{ inputs.verify_only != true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          archive_paths="$(jq -er '.[] | "release-assets/" + .file + ".tar.xz"' release-assets/rootfs.json)"
-          mapfile -t archives <<< "$archive_paths"
-          gh release upload "$RELEASE_TAG" "${archives[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           gh release upload "$RELEASE_TAG" \
             release-assets/rootfs.json \
             release-assets/rootfs_zh.json release-assets/rootfs_en.json \
             --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: 删除旧资产并发布 Release
-        if: ${{ inputs.verify_only != true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
           release_notes="$(cat "$ROOTFS_RELEASE_NOTES_FILE")"
           expected="$RUNNER_TEMP/rootfs-expected-assets.txt"
-          find release-assets -maxdepth 1 -type f -printf '%f\n' | sort > "$expected"
+          {
+            jq -er '.[] | .file + ".tar.xz"' release-assets/rootfs.json
+            printf '%s\n' rootfs.json rootfs_zh.json rootfs_en.json
+          } | sort > "$expected"
           release_json="$RUNNER_TEMP/rootfs-release.json"
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce \
             --arg tag "$RELEASE_TAG" '
@@ -338,35 +433,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: 下载中文 RootFS 构建产物
-        uses: actions/download-artifact@v7
-        with:
-          pattern: '*-zh-rootfs'
-          merge-multiple: false
-          path: downloaded-rootfs
-
-      - name: 生成 CNB 中文索引
-        env:
-          CNB_REPO: ${{ vars.CNB_REPO }}
-          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
-          BUILD_MATRIX_ANLAND_ZH: ${{ needs.build-zh.outputs.matrix }}
-          BUILD_MATRIX_ZYGONE_ZH: ${{ needs.build-zygone-zh.outputs.matrix }}
+      - name: 释放运行器磁盘空间
         run: |
           set -euo pipefail
-          matrix="$(jq -cn \
-            --argjson anland_zh "$BUILD_MATRIX_ANLAND_ZH" \
-            --argjson zygone_zh "$BUILD_MATRIX_ZYGONE_ZH" \
-            '{zh: ($anland_zh + $zygone_zh)}')"
-          bash scripts/generate-rootfs-manifests.sh \
-            --assets downloaded-rootfs \
-            --matrix "$matrix" \
-            --build-id "$BUILD_ID" \
-            --release-url "https://cnb.cool/${CNB_REPO}/-/releases/download/${RELEASE_TAG}" \
-            --output cnb-assets/rootfs_zh.json
-          jq . cnb-assets/rootfs_zh.json > cnb-assets/rootfs.json
-          find downloaded-rootfs -type f -name '*.tar.xz' -exec mv -t cnb-assets -- {} +
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h
 
-      - name: 上传中文资产到 CNB
+      - name: 下载 CNB 批次 1/2（Anland 中文）
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-anland-wayland-zh-rootfs'
+          merge-multiple: false
+          path: downloaded-cnb
+
+      - name: 校验并上传 CNB 批次 1/2（Anland 中文）
         env:
           GH_TOKEN: ${{ github.token }}
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
@@ -375,8 +455,57 @@ jobs:
           CNB_UPLOAD_CONCURRENCY: ${{ inputs.upload_concurrency }}
           BUILD_ID: ${{ needs.prepare.outputs.build_id }}
           BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
-          CNB_LOCAL_ASSETS_DIR: cnb-assets
-        run: bash scripts/publish-cnb-rootfs.sh "$RELEASE_TAG"
+          BATCH_MATRIX: ${{ needs.build-zh.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          mkdir -p partial-cnb cnb-batch
+          matrix="$(jq -cn --argjson rows "$BATCH_MATRIX" '{zh: $rows}')"
+          bash scripts/generate-rootfs-manifests.sh \
+            --assets downloaded-cnb \
+            --matrix "$matrix" \
+            --build-id "$BUILD_ID" \
+            --release-url "https://cnb.cool/${CNB_REPO}/-/releases/download/${RELEASE_TAG}" \
+            --output partial-cnb/anland-zh.json
+          find downloaded-cnb -type f -name '*.tar.xz' -exec mv -t cnb-batch -- {} +
+          CNB_BATCH_ONLY=1 CNB_LOCAL_ASSETS_DIR=cnb-batch bash scripts/publish-cnb-rootfs.sh "$RELEASE_TAG"
+          rm -rf downloaded-cnb cnb-batch
+
+      - name: 下载 CNB 批次 2/2（Zygone 中文）
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '*-zygone-wayland-zh-rootfs'
+          merge-multiple: false
+          path: downloaded-cnb
+
+      - name: 校验、上传 CNB 批次 2/2（Zygone 中文）并发布索引
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          CNB_REPO: ${{ vars.CNB_REPO }}
+          CNB_ROOTFS_LANGUAGE: zh
+          CNB_UPLOAD_CONCURRENCY: ${{ inputs.upload_concurrency }}
+          BUILD_ID: ${{ needs.prepare.outputs.build_id }}
+          BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
+          BATCH_MATRIX: ${{ needs.build-zygone-zh.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          mkdir -p cnb-batch
+          matrix="$(jq -cn --argjson rows "$BATCH_MATRIX" '{zh: $rows}')"
+          bash scripts/generate-rootfs-manifests.sh \
+            --assets downloaded-cnb \
+            --matrix "$matrix" \
+            --build-id "$BUILD_ID" \
+            --release-url "https://cnb.cool/${CNB_REPO}/-/releases/download/${RELEASE_TAG}" \
+            --output partial-cnb/zygone-zh.json
+          jq -s 'add | sort_by(.language, .distro, .name, .architecture)' \
+            partial-cnb/anland-zh.json partial-cnb/zygone-zh.json \
+            > cnb-batch/rootfs_zh.json
+          jq . cnb-batch/rootfs_zh.json > cnb-batch/rootfs.json
+          find downloaded-cnb -type f -name '*.tar.xz' -exec mv -t cnb-batch -- {} +
+          CNB_ALREADY_UPLOADED_MANIFEST=partial-cnb/anland-zh.json \
+            CNB_LOCAL_ASSETS_DIR=cnb-batch \
+            bash scripts/publish-cnb-rootfs.sh "$RELEASE_TAG"
+          rm -rf downloaded-cnb cnb-batch
 
   sync-cnb-only:
     name: 仅同步已有 Release 到 CNB

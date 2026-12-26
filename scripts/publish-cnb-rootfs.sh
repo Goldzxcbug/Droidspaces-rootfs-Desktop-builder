@@ -261,6 +261,17 @@ upload_cnb_group() {
 }
 
 local_assets_dir=''
+readonly batch_only="${CNB_BATCH_ONLY:-0}"
+declare -A already_uploaded_assets=()
+if [[ -n "${CNB_ALREADY_UPLOADED_MANIFEST:-}" ]]; then
+    [[ -f "$CNB_ALREADY_UPLOADED_MANIFEST" ]] || {
+        echo "已上传批次索引不存在：$CNB_ALREADY_UPLOADED_MANIFEST" >&2
+        exit 1
+    }
+    while IFS= read -r uploaded_name; do
+        [[ -n "$uploaded_name" ]] && already_uploaded_assets["$uploaded_name"]=1
+    done < <(jq -er '.[].file + ".tar.xz"' "$CNB_ALREADY_UPLOADED_MANIFEST")
+fi
 if [[ -n "${CNB_LOCAL_ASSETS_DIR:-}" ]]; then
     [[ -d "$CNB_LOCAL_ASSETS_DIR" ]] || {
         echo "本地资产目录不存在：$CNB_LOCAL_ASSETS_DIR" >&2
@@ -270,18 +281,26 @@ if [[ -n "${CNB_LOCAL_ASSETS_DIR:-}" ]]; then
     release_name=''
     release_body=''
     release_prerelease=false
-    if [[ ! -f "$local_assets_dir/rootfs_zh.json" || ! -f "$local_assets_dir/rootfs.json" ]]; then
-        echo "本地 CNB 资产缺少 rootfs_zh.json 或 rootfs.json。" >&2
-        exit 1
+    if [[ "$batch_only" == 1 ]]; then
+        mapfile -t expected_assets < <(find "$local_assets_dir" -maxdepth 1 -type f -name '*.tar.xz' -printf '%f\n' | sort)
+        if [[ "${#expected_assets[@]}" -eq 0 ]]; then
+            echo "本地批次目录没有可上传的 .tar.xz 附件：$local_assets_dir" >&2
+            exit 1
+        fi
+    else
+        if [[ ! -f "$local_assets_dir/rootfs_zh.json" || ! -f "$local_assets_dir/rootfs.json" ]]; then
+            echo "本地 CNB 资产缺少 rootfs_zh.json 或 rootfs.json。" >&2
+            exit 1
+        fi
+        archive_names="$(jq -er '
+            if type == "array" and length > 0 and all(.[]; .file | test("^[A-Za-z0-9-]+-zh$"))
+            then .[].file + ".tar.xz"
+            else error("本地 CNB 索引为空或包含无效文件名")
+            end
+        ' "$local_assets_dir/rootfs_zh.json")"
+        mapfile -t expected_assets <<< "$archive_names"
+        expected_assets+=(rootfs_zh.json rootfs.json)
     fi
-    archive_names="$(jq -er '
-        if type == "array" and length > 0 and all(.[]; .file | test("^[A-Za-z0-9-]+-zh$"))
-        then .[].file + ".tar.xz"
-        else error("本地 CNB 索引为空或包含无效文件名")
-        end
-    ' "$local_assets_dir/rootfs_zh.json")"
-    mapfile -t expected_assets <<< "$archive_names"
-    expected_assets+=(rootfs_zh.json rootfs.json)
 else
     echo "正在读取 GitHub Release：$RELEASE_TAG"
     github_release_json="$work_dir/github-release.json"
@@ -323,6 +342,7 @@ reuse_local_assets=0
 if [[ -n "$local_assets_dir" ]]; then
     reuse_local_assets=1
     for asset_name in "${expected_assets[@]}"; do
+        [[ -n "${already_uploaded_assets[$asset_name]:-}" ]] && continue
         if [[ ! -f "$local_assets_dir/$asset_name" ]]; then
             reuse_local_assets=0
             break
@@ -331,25 +351,28 @@ if [[ -n "$local_assets_dir" ]]; then
 fi
 
 if [[ "$reuse_local_assets" -eq 1 ]]; then
-    echo "正在复用本地已准备的 ${#expected_assets[@]} 个 CNB 附件：$local_assets_dir"
+    echo "正在复用本地已准备的 CNB 附件：$local_assets_dir"
     for asset_name in "${expected_assets[@]}"; do
+        [[ -n "${already_uploaded_assets[$asset_name]:-}" ]] && continue
         ln -sfn -- "$local_assets_dir/$asset_name" "$asset_dir/$asset_name"
     done
 else
     echo "正在下载 ${#expected_assets[@]} 个 GitHub Release 附件..."
     download_args=(gh release download "$RELEASE_TAG" --repo "$GITHUB_RELEASE_REPOSITORY" --dir "$asset_dir")
     for asset_name in "${expected_assets[@]}"; do
+        [[ -n "${already_uploaded_assets[$asset_name]:-}" ]] && continue
         download_args+=(--pattern "$asset_name")
     done
     "${download_args[@]}"
 fi
 for asset_name in "${expected_assets[@]}"; do
+    [[ -n "${already_uploaded_assets[$asset_name]:-}" ]] && continue
     [[ -f "$asset_dir/$asset_name" ]] || {
         echo "缺少已声明的 GitHub Release 附件：$asset_name" >&2
         exit 1
     }
 done
-if [[ "${CNB_ROOTFS_LANGUAGE:-}" == zh ]]; then
+if [[ "$batch_only" != 1 && "${CNB_ROOTFS_LANGUAGE:-}" == zh ]]; then
     manifest="$asset_dir/rootfs_zh.json"
     [[ -f "$manifest" ]] || {
         echo "中文 RootFS Release 缺少 rootfs_zh.json。" >&2
@@ -413,14 +436,18 @@ fi
 cnb_request GET "$api_repo/-/releases/tags/$RELEASE_TAG" '200,404'
 if [[ "$http_status" == 200 ]]; then
     release_id="$(jq -er '.id' "$response_file")"
-    jq -n \
-        --arg name "$release_name" \
-        --arg body "$release_body" \
-        --argjson prerelease "$release_prerelease" \
-        '{name:$name,body:$body,draft:false,prerelease:$prerelease,make_latest:"false"}' \
-        > "$payload_file"
-    cnb_request PATCH "$api_repo/-/releases/$release_id" 200 "$payload_file"
-    echo "正在更新 CNB Release：$RELEASE_TAG"
+    if [[ "$batch_only" != 1 ]]; then
+        jq -n \
+            --arg name "$release_name" \
+            --arg body "$release_body" \
+            --argjson prerelease "$release_prerelease" \
+            '{name:$name,body:$body,draft:false,prerelease:$prerelease,make_latest:"false"}' \
+            > "$payload_file"
+        cnb_request PATCH "$api_repo/-/releases/$release_id" 200 "$payload_file"
+        echo "正在更新 CNB Release：$RELEASE_TAG"
+    else
+        echo "复用已有 CNB Release 上传分批附件：$RELEASE_TAG"
+    fi
 else
     jq -n \
         --arg tag "$RELEASE_TAG" \
@@ -445,6 +472,7 @@ declare -a manifest_upload_indexes=()
 upload_index=0
 for asset_name in "${expected_assets[@]}"; do
     expected_asset_names["$asset_name"]=1
+    [[ -n "${already_uploaded_assets[$asset_name]:-}" ]] && continue
     asset_path="$asset_dir/$asset_name"
     asset_size="$(stat --format='%s' "$asset_path")"
     upload_asset_names[$upload_index]="$asset_name"
@@ -462,12 +490,21 @@ for asset_name in "${expected_assets[@]}"; do
 done
 
 upload_started_at="$(date +%s)"
-prepare_cnb_uploads "${parallel_upload_indexes[@]}"
-upload_cnb_group "附件" "${parallel_upload_indexes[@]}"
+if [[ "${#parallel_upload_indexes[@]}" -gt 0 ]]; then
+    prepare_cnb_uploads "${parallel_upload_indexes[@]}"
+    upload_cnb_group "附件" "${parallel_upload_indexes[@]}"
+fi
+
+if [[ "$batch_only" == 1 ]]; then
+    echo "CNB 分批附件上传完成（共 ${#parallel_upload_indexes[@]} 个）。"
+    exit 0
+fi
 
 # 清单最后发布，避免同步失败时引用尚未就绪的新软件包。
-prepare_cnb_uploads "${manifest_upload_indexes[@]}"
-upload_cnb_group "清单" "${manifest_upload_indexes[@]}"
+if [[ "${#manifest_upload_indexes[@]}" -gt 0 ]]; then
+    prepare_cnb_uploads "${manifest_upload_indexes[@]}"
+    upload_cnb_group "清单" "${manifest_upload_indexes[@]}"
+fi
 upload_finished_at="$(date +%s)"
 upload_elapsed=$((upload_finished_at - upload_started_at))
 (( upload_elapsed > 0 )) || upload_elapsed=1

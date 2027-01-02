@@ -8,6 +8,11 @@ ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
 ARG ENABLE_yj_ARG
 ARG ENABLE_mesa_ARG
+ARG ENABLE_UNIVERSAL_GPU_ARG=true
+ARG INSTALL_ADRENO_DRIVER_ARG=true
+ARG INSTALL_MALI_DRIVERS_ARG=true
+ARG MALI_INSTALL_ARGS="mali-lfdevs mali-alhkxsj"
+ARG MALI_INSTALL_EXTRA_ARGS=""
 ARG ENABLE_kfgj_ARG
 ARG ENABLE_zip_ARG
 ARG ENABLE_docker_ARG
@@ -125,16 +130,21 @@ RUN /usr/local/sbin/install-droidspaces-usb-manager --user "${USERNAME}"
 # 初始化环境变量文件；桌面专属变量由对应 profile 管理。
 RUN : > /etc/environment
 
-RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
-        if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
-            echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment; \
-            echo "GALLIUM_DRIVER=kgsl" >> /etc/environment; \
-            echo "FD_FORCE_KGSL=1" >> /etc/environment; \
-        elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then \
-            echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment; \
-            echo "FD_FORCE_KGSL=1" >> /etc/environment; \
-        fi; \
+RUN <<'EOF_ENV'
+    set -eu
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ]; then
+        if [ "${DISPLAY_BACKEND:-}" = "anland-wayland" ]; then
+            if [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" != "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
+                echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment
+                echo "GALLIUM_DRIVER=kgsl" >> /etc/environment
+                echo "FD_FORCE_KGSL=1" >> /etc/environment
+            fi
+        elif [ "${DISPLAY_BACKEND:-}" = "zygone-wayland" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
+            echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment
+            echo "FD_FORCE_KGSL=1" >> /etc/environment
+        fi
     fi
+EOF_ENV
 
 # 音频选择
 RUN if [ "$PulseAudio" = "socket" ]; then \
@@ -152,27 +162,43 @@ RUN if [ "$PulseAudio" = "socket" ]; then \
 # 配置桌面会话与可选输入法
 COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
-    set -e
+    set -eu
 
-    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" = "x11" ] ; then
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] && [ "${DISPLAY_BACKEND:-}" = "x11" ] ; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform
 EOF
     fi
 
-    echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> /home/${USERNAME}/.bashrc
-    /usr/local/sbin/configure-desktop "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$USERNAME"
+    effective_universal_gpu="$(
+        ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+        DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+        ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+        DESKTOP="${DESKTOP:-}" \
+        /usr/local/sbin/install-rootfs-gpu-drivers init-universal-state
+    )"
+
+    echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> "/home/${USERNAME:-}/.bashrc"
+    ENABLE_UNIVERSAL_GPU="$effective_universal_gpu" \
+        /usr/local/sbin/configure-desktop "${DESKTOP:-}" "${DISPLAY_BACKEND:-}" "${DESKTOP_AUTOSTART:-}" "${USERNAME:-}"
     rm -rf /tmp/droidspaces-start
 EOF_RUN
 
 
 # Mesa 驱动适配
-RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
-        /usr/local/sbin/install-mesa --1; \
-    else \
-        echo "--> [跳过] 未开启 Mesa 驱动安装"; \
-    fi
+RUN <<'EOF_MESA'
+    set -eu
+    ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+    DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+    ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+    INSTALL_ADRENO_DRIVER_ARG="${INSTALL_ADRENO_DRIVER_ARG:-true}" \
+    INSTALL_MALI_DRIVERS_ARG="${INSTALL_MALI_DRIVERS_ARG:-true}" \
+    MALI_INSTALL_ARGS="${MALI_INSTALL_ARGS:-mali-lfdevs mali-alhkxsj}" \
+    MALI_INSTALL_EXTRA_ARGS="${MALI_INSTALL_EXTRA_ARGS:-}" \
+    DESKTOP="${DESKTOP:-}" \
+    /usr/local/sbin/install-rootfs-gpu-drivers install
+EOF_MESA
 
 # 安装并配置原生 ARM64 Google Chrome；可用 -C false 跳过。
 RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
@@ -226,7 +252,7 @@ grep -q '^_apt:' /etc/passwd && usermod -g aid_inet _apt || true
 if [ -f /etc/adduser.conf ]; then
     sed -i '/^EXTRA_GROUPS=/d; /^ADD_EXTRA_GROUPS=/d' /etc/adduser.conf
     echo 'ADD_EXTRA_GROUPS=1' >> /etc/adduser.conf
-    echo 'EXTRA_GROUPS="aid_inet aid_net_raw input video tty"' >> /etc/adduser.conf
+    echo 'EXTRA_GROUPS="aid_inet aid_net_raw input video tty droidspaces-gpu"' >> /etc/adduser.conf
 fi
 
 # --- 2. 针对 Systemd 的特定修复 ---
@@ -330,8 +356,15 @@ fi
 
 
 
-# 写入修复完成的标记和时间戳
-echo "Post-extraction fixes applied on $(date)" > /etc/droidspaces
+# 写入修复完成的标记和时间戳。通用镜像中 /etc/droidspaces 是策略目录，
+# 标记写入其子文件；旧版镜像保持原来的文件语义，绝不删除或覆盖目录。
+marker_text="Post-extraction fixes applied on $(date)"
+if [ -d /etc/droidspaces ]; then
+    printf '%s\n' "$marker_text" > /etc/droidspaces/post-extraction
+    chmod 0644 /etc/droidspaces/post-extraction
+else
+    printf '%s\n' "$marker_text" > /etc/droidspaces
+fi
 EOF_RUN
 
 
@@ -369,8 +402,16 @@ RUN if [ "$ENABLE_systemd257_ARG" = "true" ]; then \
     fi
 
 # 最终清理 APT 包管理器缓存，尽可能缩减镜像层体积
-# 打包前删除仅用于构建的一次性脚本；TUI 和运行时脚本保留。
-RUN rm -f \
+# 打包前删除仅用于构建的一次性脚本；TUI 和运行时脚本保留
+# （含 /usr/local/libexec/droidspaces/gpu-init、gpu-session-exec 及
+#  /usr/local/lib/droidspaces/tui/gpu-common.sh）。
+# 同时确保导出的通用镜像不包含任何设备首次启动选择结果或运行时锁。
+RUN ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+    DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+    ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+    DESKTOP="${DESKTOP:-}" \
+    /usr/local/sbin/install-rootfs-gpu-drivers finalize && \
+    rm -f \
         /usr/local/sbin/configure-chrome \
         /usr/local/sbin/configure-desktop \
         /usr/local/sbin/install-desktop \

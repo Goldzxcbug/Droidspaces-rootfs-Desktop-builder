@@ -9,6 +9,8 @@ ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
 ARG ENABLE_yj_ARG
 ARG ENABLE_mesa_ARG
+ARG INSTALL_ADRENO_DRIVER_ARG=true
+ARG INSTALL_MALI_DRIVERS_ARG=true
 ARG ENABLE_kfgj_ARG
 ARG ENABLE_zip_ARG
 ARG ENABLE_docker_ARG
@@ -134,7 +136,7 @@ COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
     set -e
 
-    if [ "$ENABLE_mesa_ARG" = "true" ] ; then
+    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] ; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform
@@ -147,8 +149,10 @@ EOF
 EOF_RUN
 
 # Mesa 驱动适配
-RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
+RUN if [ "$ENABLE_mesa_ARG" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then \
         /usr/local/sbin/install-mesa --1; \
+    elif [ "$ENABLE_mesa_ARG" = "true" ] && [ "${INSTALL_MALI_DRIVERS_ARG:-true}" = "true" ]; then \
+        echo "--> [提示] Ubuntu 25.10 尚未移植天玑 Mali 双驱动，跳过高通 Mesa 覆盖安装"; \
     else \
         echo "--> [跳过] 未开启 Mesa 驱动安装"; \
     fi

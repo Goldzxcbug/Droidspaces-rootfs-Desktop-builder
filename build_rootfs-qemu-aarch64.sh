@@ -13,9 +13,15 @@ DESKTOP_AUTOSTART="false"
 ENABLE_nosnap="false"
 ENABLE_systemd257="false"
 ENABLE_chrome="true"
+GPU_DRIVER_INPUT="${GPU_DRIVER_ARG:-}"
+ENABLE_UNIVERSAL_GPU="${ENABLE_UNIVERSAL_GPU_ARG:-true}"
+INSTALL_ADRENO_DRIVER="${INSTALL_ADRENO_DRIVER_ARG:-true}"
+INSTALL_MALI_DRIVERS="${INSTALL_MALI_DRIVERS_ARG:-true}"
+MALI_INSTALL_ARGS_VAL="${MALI_INSTALL_ARGS:-mali-lfdevs mali-alhkxsj}"
+MALI_INSTALL_EXTRA_ARGS_VAL="${MALI_INSTALL_EXTRA_ARGS:-}"
 DISPLAY_BACKEND_INPUT="X11"
 # 解析输入参数 (-i 指定 Dockerfile，-v 指定版本号)
-while getopts "i:v:K:L:B:P:C:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
+while getopts "i:v:K:L:B:P:C:G:M:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
   case $opt in
     i) DOCKERFILE="$OPTARG" ;; 
     v) VERSION="$OPTARG" ;;    
@@ -34,9 +40,11 @@ while getopts "i:v:K:L:B:P:C:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     n) ENABLE_nosnap="$OPTARG" ;;
     S) ENABLE_systemd257="$OPTARG" ;; # systemd 257 旧内核兼容
     C) ENABLE_chrome="$OPTARG" ;; # Google Chrome
+    G) GPU_DRIVER_INPUT="$OPTARG" ;; # GPU 驱动组合: all | adreno(高通GPU) | mali(天玑GPU(双驱动)) | none
+    M) INSTALL_MALI_DRIVERS="$OPTARG" ;; # 兼容旧参数：预装 Mali Kbase 隔离驱动
     u) USERNAME="$OPTARG" ;; 
     A) LEGACY_ANLAND_INPUT="$OPTARG" ;; # 兼容旧参数
-    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|'Anland Next'|Niri|Hyprland|Mango|Denial> [-B <x11|anland-wayland|zygone-wayland>]" ; exit 1 ;;
+    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|'Anland Next'|Niri|Hyprland|Mango|Denial> [-B <x11|anland-wayland|zygone-wayland>] [-G <all|adreno|mali|none>]" ; exit 1 ;;
   esac
 done
 
@@ -83,6 +91,51 @@ case "$ENABLE_systemd257" in
 esac
 
 case "$ENABLE_chrome" in true|false) ;; *) echo "错误：-C 只支持 true 或 false。" >&2; exit 1 ;; esac
+case "$ENABLE_UNIVERSAL_GPU" in true|false) ;; *) echo "错误：ENABLE_UNIVERSAL_GPU_ARG 只支持 true 或 false。" >&2; exit 1 ;; esac
+case "$INSTALL_ADRENO_DRIVER" in true|false) ;; *) echo "错误：INSTALL_ADRENO_DRIVER_ARG 只支持 true 或 false。" >&2; exit 1 ;; esac
+case "$INSTALL_MALI_DRIVERS" in true|false) ;; *) echo "错误：-M 只支持 true 或 false。" >&2; exit 1 ;; esac
+if [[ -n "$GPU_DRIVER_INPUT" ]]; then
+  case "$GPU_DRIVER_INPUT" in
+    all|ALL)
+      GPU_DRIVER_MODE="all"
+      ENABLE_mesa="true"
+      INSTALL_ADRENO_DRIVER="true"
+      INSTALL_MALI_DRIVERS="true"
+      ;;
+    adreno|qualcomm|"高通GPU"|"Qualcomm GPU")
+      GPU_DRIVER_MODE="adreno"
+      ENABLE_mesa="true"
+      INSTALL_ADRENO_DRIVER="true"
+      INSTALL_MALI_DRIVERS="false"
+      ;;
+    mali|"天玑GPU(双驱动)"|"Mali GPU (Dual Drivers)")
+      GPU_DRIVER_MODE="mali"
+      ENABLE_mesa="true"
+      INSTALL_ADRENO_DRIVER="false"
+      INSTALL_MALI_DRIVERS="true"
+      ;;
+    none|NONE)
+      GPU_DRIVER_MODE="none"
+      ENABLE_mesa="false"
+      INSTALL_ADRENO_DRIVER="false"
+      INSTALL_MALI_DRIVERS="false"
+      ;;
+    *)
+      echo "错误：-G 只支持 all、adreno（高通GPU）、mali（天玑GPU(双驱动)）或 none。" >&2
+      exit 1
+      ;;
+  esac
+else
+  if [[ "${ENABLE_mesa:-false}" != "true" ]]; then
+    GPU_DRIVER_MODE="none"
+  elif [[ "$INSTALL_ADRENO_DRIVER" == "true" && "$INSTALL_MALI_DRIVERS" == "true" ]]; then
+    GPU_DRIVER_MODE="all"
+  elif [[ "$INSTALL_ADRENO_DRIVER" == "true" ]]; then
+    GPU_DRIVER_MODE="adreno"
+  else
+    GPU_DRIVER_MODE="mali"
+  fi
+fi
 if [[ "$DISPLAY_BACKEND" == x11 && ( "$DESKTOP" == kde-mobile || "$DESKTOP" == gnome || "$DESKTOP" == anland-next || \
       "$DESKTOP" == niri || "$DESKTOP" == hyprland || "$DESKTOP" == mango || "$DESKTOP" == denial ) ]]; then
   DISPLAY_BACKEND="anland-wayland"
@@ -126,6 +179,11 @@ if [[ "$DESKTOP" == none && "$DESKTOP_AUTOSTART" == true ]]; then
   exit 1
 fi
 
+if [[ "$GPU_DRIVER_MODE" == "mali" ]] && ! { universal_gpu_target_supported "$PREFIX" && [[ "$DISPLAY_BACKEND" == "anland-wayland" && "$DESKTOP" != "none" ]]; }; then
+  echo "提示：仅通用 Anland Wayland 桌面镜像（Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45）支持天玑 Mali 双驱动预装，当前目标 ($PREFIX/$DESKTOP/$DISPLAY_BACKEND) 将跳过自定义 GPU 驱动安装。" >&2
+  ENABLE_mesa="false"
+fi
+
 echo "========================================================="
 echo " 开始构建项目 : $PREFIX"
 echo " 使用模板文件 : $DOCKERFILE"
@@ -136,6 +194,7 @@ echo " 容器识别部分硬件和网络：$ENABLE_yj"
 echo " Ubuntu nosnap：$ENABLE_nosnap"
 echo " systemd 257 旧内核兼容：$ENABLE_systemd257"
 echo " 安装 Google Chrome：$ENABLE_chrome"
+echo " GPU 驱动模式：$GPU_DRIVER_MODE (mesa=$ENABLE_mesa, adreno=$INSTALL_ADRENO_DRIVER, mali=$INSTALL_MALI_DRIVERS)"
 echo " 桌面：$DESKTOP"
 echo " 显示后端：$DISPLAY_BACKEND"
 echo " 桌面自启动：$DESKTOP_AUTOSTART"
@@ -145,8 +204,11 @@ echo "========================================================="
 mkdir -p -- "$REPO_DIR/.build" || exit 1
 TUI_DIR="$(mktemp -d "$REPO_DIR/.build/tui.XXXXXXXX")" || exit 1
 trap 'rm -rf -- "$TUI_DIR"; rm -f -- "$TUI_DIR.lock"' EXIT
-if ! bash "$REPO_DIR/scripts/sync-tui.sh" --output "$TUI_DIR" \
-    --source "${DROIDSPACES_TUI_SOURCE:-github}"; then
+tui_args=(--output "$TUI_DIR" --source "${DROIDSPACES_TUI_SOURCE:-github}")
+if universal_gpu_target_supported "$PREFIX" && [[ "$DISPLAY_BACKEND" == anland-wayland && "$DESKTOP" != none && "${ENABLE_mesa:-false}" == true ]]; then
+  tui_args+=("--require-gpu=$GPU_DRIVER_MODE")
+fi
+if ! bash "$REPO_DIR/scripts/sync-tui.sh" "${tui_args[@]}"; then
   exit 1
 fi
 
@@ -217,6 +279,11 @@ docker buildx build \
   --build-arg ENABLE_binfmt_ARG="$ENABLE_binfmt" \
   --build-arg ENABLE_yj_ARG="$ENABLE_yj" \
   --build-arg ENABLE_mesa_ARG="$ENABLE_mesa" \
+  --build-arg ENABLE_UNIVERSAL_GPU_ARG="$ENABLE_UNIVERSAL_GPU" \
+  --build-arg INSTALL_ADRENO_DRIVER_ARG="$INSTALL_ADRENO_DRIVER" \
+  --build-arg INSTALL_MALI_DRIVERS_ARG="$INSTALL_MALI_DRIVERS" \
+  --build-arg MALI_INSTALL_ARGS="$MALI_INSTALL_ARGS_VAL" \
+  --build-arg MALI_INSTALL_EXTRA_ARGS="$MALI_INSTALL_EXTRA_ARGS_VAL" \
   --build-arg ENABLE_kfgj_ARG="$ENABLE_kfgj" \
   --build-arg ENABLE_zip_ARG="$ENABLE_zip" \
   --build-arg ENABLE_docker_ARG="$ENABLE_docker" \

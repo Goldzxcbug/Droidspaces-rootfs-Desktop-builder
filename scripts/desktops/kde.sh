@@ -19,14 +19,18 @@ configure_environment() {
                 QT_QPA_PLATFORM=wayland
                 ANLAND=1
                 ANLAND_SOCKET=/run/display.sock
-                ANLAND_DRM_DEVICE=/dev/dri/renderD128
-                ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
             )
-            case "$ID" in
-                arch|archarm|archlinux)
-                    assignments+=(XWAYLAND_GBM_DEVICE=/dev/dri/renderD128)
-                    ;;
-            esac
+            if [[ "${DROIDSPACES_UNIVERSAL_GPU:-false}" != true && ! -f "${ROOTFS_DIR:-}/etc/droidspaces/gpu.conf" ]]; then
+                assignments+=(
+                    ANLAND_DRM_DEVICE=/dev/dri/renderD128
+                    ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
+                )
+                case "$ID" in
+                    arch|archarm|archlinux)
+                        assignments+=(XWAYLAND_GBM_DEVICE=/dev/dri/renderD128)
+                        ;;
+                esac
+            fi
             ;;
         zygone-wayland)
             assignments+=(

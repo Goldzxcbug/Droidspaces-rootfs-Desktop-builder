@@ -17,6 +17,7 @@ source "$SCRIPT_DIR/lib/release-download.sh"
 OUTPUT="$SCRIPT_DIR/../.build/tui"
 SOURCE="${DROIDSPACES_TUI_SOURCE:-github}"
 CHECK=false
+GPU_REQUIREMENT=''
 WORK_DIR=''
 BACKUP_DIR=''
 OLD_MOVED=false
@@ -37,6 +38,7 @@ Usage: sync-tui.sh [options]
 
   --output DIRECTORY  Download directory (default: .build/tui in this repository)
   --source github|cnb Download source (default: DROIDSPACES_TUI_SOURCE or github)
+  --require-gpu=MODE  Require universal GPU helpers and installer options (all, adreno, mali)
   --check             Verify the existing download directory without networking
   -h, --help          Show this help
 
@@ -63,6 +65,8 @@ asset_metadata() {
         droidspaces-gpu.sh) printf 'tui\t/usr/local/bin/droidspaces-gpu' ;;
         droidspaces-zygone.sh) printf 'tui\t/usr/local/bin/droidspaces-zygone' ;;
         droidspaces-video.sh) printf 'tui\t/usr/local/bin/droidspaces-video.sh' ;;
+        droidspaces-gpu-init.sh) printf 'libexec\t/usr/local/libexec/droidspaces/gpu-init' ;;
+        droidspaces-gpu-session.sh) printf 'libexec\t/usr/local/libexec/droidspaces/gpu-session-exec' ;;
         install-tui.sh) printf 'bootstrap\t-' ;;
         install-mesa.sh|install-hangover-wine.sh|install-winefonts.sh|install-mission-center.sh|install-anland-kde.sh|install-anland-gnome.sh|install-anland-next.sh|install-anland-niri.sh|install-anland-hyprland.sh|install-anland-mango.sh|install-anland-denial.sh|install-zygone-compositor.sh)
             printf 'installer\t/usr/local/sbin/%s' "${1%.sh}"
@@ -85,6 +89,7 @@ parse_arguments() {
                 ;;
             --output=*) OUTPUT="${1#*=}"; [[ -n "$OUTPUT" ]] || argument_error '--output requires a value'; shift ;;
             --source=*) SOURCE="${1#*=}"; [[ -n "$SOURCE" ]] || argument_error '--source requires a value'; shift ;;
+            --require-gpu=all|--require-gpu=adreno|--require-gpu=mali) GPU_REQUIREMENT="${1#*=}"; shift ;;
             --check) CHECK=true; shift ;;
             -h|--help) usage; exit 0 ;;
             *) argument_error "unsupported argument: $1" ;;
@@ -204,6 +209,8 @@ parse_manifest() {
         local expected_roots=15
         [[ -z "${seen[droidspaces-zygone.sh]+present}" ]] || expected_roots=$((expected_roots + 1))
         [[ -z "${seen[install-zygone-compositor.sh]+present}" ]] || expected_roots=$((expected_roots + 1))
+        [[ -z "${seen[droidspaces-gpu-init.sh]+present}" ]] || expected_roots=$((expected_roots + 1))
+        [[ -z "${seen[droidspaces-gpu-session.sh]+present}" ]] || expected_roots=$((expected_roots + 1))
         ((roots == expected_roots)) || die 'bundle is missing a registered TUI script'
         for name in anland-common.sh anland-archive-common.sh anland-compositor-common.sh; do
             [[ -n "${seen[lib/$name]+present}" ]] || die "bundle is missing shared library: $name"
@@ -238,6 +245,20 @@ verify_files() {
         [[ -n "${expected[$relative]+present}" ]] || die "unlisted bundle file: $relative"
     done
     shopt -u nullglob dotglob
+    if [[ -n "$GPU_REQUIREMENT" ]]; then
+        # Inspect the verified bundle without executing downloaded scripts on the build host.
+        local flag
+        local -a flags=(--register-software-manifest)
+        for relative in droidspaces-gpu-init.sh droidspaces-gpu-session.sh lib/gpu-common.sh install-mesa.sh; do
+            [[ -n "${expected[$relative]+present}" ]] || die "GPU ($GPU_REQUIREMENT) requires $relative. Publish the updated Gold-bug-tui release before building universal GPU images."
+        done
+        [[ "$GPU_REQUIREMENT" == mali ]] || flags+=(--install-adreno)
+        [[ "$GPU_REQUIREMENT" == adreno ]] || flags+=(--install-mali)
+        for flag in "${flags[@]}"; do
+            grep -Eq "^[[:space:]]*${flag}\)" "$directory/install-mesa.sh" || \
+                die "GPU ($GPU_REQUIREMENT) requires install-mesa $flag. Publish the updated Gold-bug-tui release before building universal GPU images."
+        done
+    fi
 }
 # Inspect the uncompressed tar stream before extracting any member. GNU tar's
 # escaped listing makes whitespace/control characters unambiguous; the allowed

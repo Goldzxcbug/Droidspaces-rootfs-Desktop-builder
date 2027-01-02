@@ -362,7 +362,7 @@ jobs:
 
           The archives are available in Chinese and English. Use `rootfs_en.json` or `rootfs_zh.json` as the subscription manifest in Droidspaces RootFS management. The manifests include version, file size, SHA-256 checksum, and download URL for each image.
 
-          The images are built for ARM64 and include Droidspaces desktop auto-start and Qualcomm Adreno/Mesa support. This rolling release is refreshed by the scheduled weekly build.
+          These ARM64 images include desktop auto-start. Debian 13 Anland Wayland images support isolated Adreno, lfdevs Mali and Alhkxsj Mali drivers alongside distribution Mesa. The first boot saves a successful selection for reuse. Manual changes take effect on the next desktop start. Other targets retain their existing GPU support. This release is refreshed weekly.
 
           ## 中文
 
@@ -373,7 +373,7 @@ jobs:
 
           压缩包提供中文和英文版本。在 Droidspaces RootFS 管理中添加 `rootfs_zh.json` 或 `rootfs_en.json` 订阅清单即可。清单包含每个镜像的版本、文件大小、SHA-256 校验值和下载地址。
 
-          镜像面向 ARM64 构建，包含 Droidspaces 桌面自动启动配置和高通 Adreno/Mesa 支持。本滚动 Release 由每周定时构建更新。
+          ARM64 镜像包含桌面自动启动配置。Debian 13 的 Anland Wayland 镜像支持隔离安装高通 Adreno、lfdevs Mali 和 Alhkxsj Mali，保留发行版官方 Mesa。首次启动选卡成功后会保存结果，手动切换在下次启动桌面时生效。其他目标沿用原有 GPU 支持范围。此版本每周更新。
           EOF
           {
             printf '\n## Build information / 构建信息\n\n'

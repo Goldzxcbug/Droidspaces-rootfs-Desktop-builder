@@ -22,14 +22,18 @@ configure_environment() {
                 ANLAND=1
                 ANLAND_PRESENT_BACKEND=legacy
                 ANLAND_SOCKET=/run/display.sock
-                ANLAND_DRM_DEVICE=/dev/dri/renderD128
-                ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
-                XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
-                MESA_LOADER_DRIVER_OVERRIDE=kgsl
-                GALLIUM_DRIVER=kgsl
-                FD_FORCE_KGSL=1
-                MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
             )
+            if [[ "${DROIDSPACES_UNIVERSAL_GPU:-false}" != true && ! -f "${ROOTFS_DIR:-}/etc/droidspaces/gpu.conf" ]]; then
+                assignments+=(
+                    ANLAND_DRM_DEVICE=/dev/dri/renderD128
+                    ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
+                    XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
+                    MESA_LOADER_DRIVER_OVERRIDE=kgsl
+                    GALLIUM_DRIVER=kgsl
+                    FD_FORCE_KGSL=1
+                    MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+                )
+            fi
             ;;
         zygone-wayland)
             assignments+=(

@@ -59,6 +59,13 @@ target_is_known() {
     esac
 }
 
+universal_gpu_target_supported() {
+    case "${1:-}" in
+        Debian-13|Ubuntu-26|Arch|Fedora-43|Fedora-44|Fedora-45) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 resolve_target_dockerfile() {
     local input="${1:-}"
     local base_dir="${2:-.}"

@@ -72,11 +72,16 @@ on:
         required: true
         type: boolean
         default: false
-      enable_mesa:
-        description: Enable Qualcomm Snapdragon GPU support
+      gpu_driver:
+        description: GPU support (Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45 Anland Wayland support Qualcomm + Mali dual drivers; Ubuntu 24/25 and other backends support Qualcomm only)
         required: true
-        type: boolean
-        default: true
+        type: choice
+        default: all
+        options:
+          - all
+          - Qualcomm GPU
+          - Mali GPU (Dual Drivers)
+          - none
       nosnap:
         description: Remove Ubuntu Snap
         required: true
@@ -145,7 +150,8 @@ jobs:
       display_backend: ${{ inputs.display_backend }}
       PulseAudio: ${{ inputs.PulseAudio }}
       enable_zh_tz: ${{ inputs.enable_zh_tz }}
-      enable_mesa: ${{ inputs.enable_mesa }}
+      enable_mesa: ${{ inputs.gpu_driver != 'none' }}
+      gpu_driver: ${{ inputs.gpu_driver }}
       nosnap: ${{ inputs.nosnap }}
       enable_systemd257: ${{ inputs.enable_systemd257 }}
       enable_chrome: ${{ inputs.enable_chrome }}

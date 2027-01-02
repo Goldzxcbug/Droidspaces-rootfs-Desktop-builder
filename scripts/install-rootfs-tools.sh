@@ -81,6 +81,26 @@ main() {
             die 'invalid TUI file: install-zygone-compositor.sh'
         has_zygone_compositor_installer=true
     fi
+    local has_gpu_init=false
+    if awk -F '\t' '$5 == "droidspaces-gpu-init.sh" { found = 1 } END { exit !found }' "$TUI_DIR/Gold-bug-tui-files"; then
+        [[ -f "$TUI_DIR/droidspaces-gpu-init.sh" && ! -L "$TUI_DIR/droidspaces-gpu-init.sh" ]] || \
+            die 'missing regular TUI file declared in manifest: droidspaces-gpu-init.sh'
+        has_gpu_init=true
+    elif [[ -e "$TUI_DIR/droidspaces-gpu-init.sh" || -L "$TUI_DIR/droidspaces-gpu-init.sh" ]]; then
+        [[ -f "$TUI_DIR/droidspaces-gpu-init.sh" && ! -L "$TUI_DIR/droidspaces-gpu-init.sh" ]] || \
+            die 'invalid TUI file: droidspaces-gpu-init.sh'
+        has_gpu_init=true
+    fi
+    local has_gpu_session=false
+    if awk -F '\t' '$5 == "droidspaces-gpu-session.sh" { found = 1 } END { exit !found }' "$TUI_DIR/Gold-bug-tui-files"; then
+        [[ -f "$TUI_DIR/droidspaces-gpu-session.sh" && ! -L "$TUI_DIR/droidspaces-gpu-session.sh" ]] || \
+            die 'missing regular TUI file declared in manifest: droidspaces-gpu-session.sh'
+        has_gpu_session=true
+    elif [[ -e "$TUI_DIR/droidspaces-gpu-session.sh" || -L "$TUI_DIR/droidspaces-gpu-session.sh" ]]; then
+        [[ -f "$TUI_DIR/droidspaces-gpu-session.sh" && ! -L "$TUI_DIR/droidspaces-gpu-session.sh" ]] || \
+            die 'invalid TUI file: droidspaces-gpu-session.sh'
+        has_gpu_session=true
+    fi
     [[ -d "$TUI_DIR/lib" && ! -L "$TUI_DIR/lib" ]] || die 'TUI lib/ must be a regular directory'
     shopt -s nullglob
     libraries=("$TUI_DIR"/lib/*.sh)
@@ -113,6 +133,8 @@ main() {
         install_tui_file "lib/${source##*/}" "/usr/local/lib/droidspaces/tui/${source##*/}" 0644
     done
     install_file install-usb-manager.sh /usr/local/sbin/install-droidspaces-usb-manager
+    install_file install-rootfs-gpu-drivers.sh /usr/local/sbin/install-rootfs-gpu-drivers
+    install_file verify-gpu-manifests.sh /usr/local/sbin/verify-gpu-manifests
     install_file systemd257.sh /usr/local/sbin/systemd257
     for name in kde gnome next; do
         install_tui_file "install-anland-$name.sh" "/usr/local/sbin/install-anland-$name"
@@ -135,6 +157,15 @@ main() {
     if [[ "$has_zygone_compositor_installer" == true ]]; then
         install_tui_file install-zygone-compositor.sh /usr/local/sbin/install-zygone-compositor
     fi
+    if [[ "$has_gpu_init" == true || "$has_gpu_session" == true ]]; then
+        install -d -m 0755 -- "$DEST_ROOT/usr/local/libexec/droidspaces"
+    fi
+    if [[ "$has_gpu_init" == true ]]; then
+        install_tui_file droidspaces-gpu-init.sh /usr/local/libexec/droidspaces/gpu-init 0755
+    fi
+    if [[ "$has_gpu_session" == true ]]; then
+        install_tui_file droidspaces-gpu-session.sh /usr/local/libexec/droidspaces/gpu-session-exec 0755
+    fi
     install_tui_file Gold-bug-tui-manifest /usr/local/share/droidspaces-tui/Gold-bug-tui-manifest 0644
     install_tui_file Gold-bug-tui-files /usr/local/share/droidspaces-tui/Gold-bug-tui-files 0644
     for name in install-desktop install-fcitx5 configure-desktop configure-chrome; do
@@ -150,6 +181,13 @@ main() {
     if [[ "$DESKTOP_NAME" != none ]]; then
         install_file etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf \
             /etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf 0644
+    fi
+    if [[ "$BACKEND" == anland-wayland && "$DESKTOP_NAME" != none ]]; then
+        for name in droidspaces-gpu-init.service desktop-session-gpu.conf; do
+            if [[ -f "$SCRIPT_DIR/start/$name" && ! -L "$SCRIPT_DIR/start/$name" ]]; then
+                install_file "start/$name" "/usr/local/share/droidspaces/start/$name" 0644
+            fi
+        done
     fi
     if [[ "$BACKEND" == anland-wayland || "$BACKEND" == zygone-wayland ]]; then
         install_file etc/wireplumber/wireplumber.conf.d/Anland-Audio.conf \

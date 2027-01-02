@@ -72,11 +72,16 @@ on:
         required: true
         type: boolean
         default: true
-      enable_mesa:
-        description: 开启高通骁龙 GPU 支持
+      gpu_driver:
+        description: GPU 支持（Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45 Anland Wayland 支持高通+天玑双驱动；Ubuntu 24/25 及其他后端仅支持高通）
         required: true
-        type: boolean
-        default: true
+        type: choice
+        default: all
+        options:
+          - all
+          - 高通GPU
+          - 天玑GPU(双驱动)
+          - none
       nosnap:
         description: 移除 Ubuntu Snap
         required: true
@@ -145,7 +150,8 @@ jobs:
       display_backend: ${{ inputs.display_backend }}
       PulseAudio: ${{ inputs.PulseAudio }}
       enable_zh_tz: ${{ inputs.enable_zh_tz }}
-      enable_mesa: ${{ inputs.enable_mesa }}
+      enable_mesa: ${{ inputs.gpu_driver != 'none' }}
+      gpu_driver: ${{ inputs.gpu_driver }}
       nosnap: ${{ inputs.nosnap }}
       enable_systemd257: ${{ inputs.enable_systemd257 }}
       enable_chrome: ${{ inputs.enable_chrome }}

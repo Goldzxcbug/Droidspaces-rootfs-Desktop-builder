@@ -187,8 +187,10 @@ configure_environment() {
                 QT_QPA_PLATFORM=wayland
                 ANLAND=1
                 ANLAND_SOCKET=/run/display.sock
-                ANLAND_DRM_DEVICE=/dev/dri/renderD128
             )
+            if [[ "${DROIDSPACES_UNIVERSAL_GPU:-false}" != true && ! -f "${ROOTFS_DIR:-}/etc/droidspaces/gpu.conf" ]]; then
+                assignments+=(ANLAND_DRM_DEVICE=/dev/dri/renderD128)
+            fi
             ;;
         zygone-wayland)
             assignments+=(

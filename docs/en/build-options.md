@@ -45,7 +45,7 @@ Batch builds skip unsupported combinations and fail if no compatible targets rem
 | `display_backend` | `x11` / `anland-wayland` / `zygone-wayland` | Defaults to `anland-wayland` in the Chinese workflow and `x11` in the English workflow; `x11` auto-upgrades to `anland-wayland` on Wayland-only targets/desktops; `zygone-wayland` supports `KDE`, `KDE mobile`, `GNOME`, `Niri`, `Hyprland`, `Mango`, and `Denial` on `Debian-13`, `Ubuntu-26`, `Fedora-43/44/45`, and `Arch`. |
 | `PulseAudio` | `socket` / `tcp` / `none`; default `socket` | X11 audio forwarding; both `anland-wayland` and `zygone-wayland` force this to `none`. |
 | `enable_zh_tz` | `true` / `false` | Installs Chinese locale and Shanghai timezone; defaults differ by workflow. |
-| `enable_mesa` | `true` / `false`; default `true` | Adds Snapdragon GPU/Mesa support. |
+| `gpu_driver` | `all` / `Qualcomm GPU` / `Mali GPU (Dual Drivers)` / `none`; default `all` | Unified GPU driver selector. On Debian 13 universal Anland Wayland desktop images, official distro Mesa is preserved and drivers are installed under `/opt/droidspaces/gpu/` according to the selection: `all` installs Adreno + Mali `mali-lfdevs` + `mali-alhkxsj`; `Qualcomm GPU` installs Adreno only; `Mali GPU (Dual Drivers)` installs both Mali drivers only; `none` disables GPU driver pre-installation. For local builds, pass `-G <all|adreno|mali|none>`. |
 | `nosnap` | `true` / `false` | Ubuntu only: removes Snap and prevents APT from reinstalling it; defaults differ by workflow. |
 | `enable_systemd257` | `true` / `false`; default `false` | Tries the systemd 257 package family for old Android kernels; only `none` and standard `KDE` are supported. |
 | `enable_chrome` | `true` / `false`; default `true` | Installs and configures native ARM64 Google Chrome in desktop images (`anland-wayland` and `zygone-wayland` share the Wayland hardware-acceleration wrapper and `droidspaces-gbm`); set it to `false` to build a RootFS without Chrome. |
@@ -111,7 +111,7 @@ Native and QEMU builds generate `container.config` from the effective build opti
 | X11 with `socket` audio | `enable_pulseaudio=1`; other audio choices use `0` |
 | KDE or KDE Mobile | `allow_userns=1` |
 | Docker enabled | `net_mode=nat`; otherwise keep the app default |
-| Snapdragon GPU support enabled | `enable_gpu_mode=1` |
+| GPU support enabled | `enable_gpu_mode=1` |
 | Anland Next | `bind_mounts=/data/local/tmp/awl:/run/anland` |
 | `enable_zh_tz=true` (Chinese locale and Shanghai timezone) | `dns_servers=114.114.114.114` |
 

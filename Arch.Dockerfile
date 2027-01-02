@@ -9,13 +9,14 @@ RUN sed -i '/^#ParallelDownloads/s/^#//' /etc/pacman.conf && \
 # Arch Mesa 和 Hyprland Anland 的预编译包仍依赖 libdisplay-info.so.3。
 FROM arch-base AS libdisplay-info3
 ARG ENABLE_mesa_ARG
+ARG INSTALL_ADRENO_DRIVER_ARG=true
 ARG DESKTOP
 ARG DISPLAY_BACKEND
 
 RUN --mount=type=bind,source=scripts/arch/libdisplay-info3,target=/run/libdisplay-info3 <<'EOF_RUN'
     set -eu
     mkdir -p /packages
-    if [ "$ENABLE_mesa_ARG" != "true" ] && \
+    if { [ "$ENABLE_mesa_ARG" != "true" ] || [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" != "true" ]; } && \
        { [ "$DESKTOP" != "hyprland" ] || [ "$DISPLAY_BACKEND" != "anland-wayland" ]; }; then
         exit 0
     fi
@@ -52,6 +53,11 @@ ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
 ARG ENABLE_yj_ARG
 ARG ENABLE_mesa_ARG
+ARG ENABLE_UNIVERSAL_GPU_ARG=true
+ARG INSTALL_ADRENO_DRIVER_ARG=true
+ARG INSTALL_MALI_DRIVERS_ARG=true
+ARG MALI_INSTALL_ARGS="mali-lfdevs mali-alhkxsj"
+ARG MALI_INSTALL_EXTRA_ARGS=""
 ARG DISPLAY_BACKEND
 ARG ENABLE_kfgj_ARG
 ARG ENABLE_zip_ARG
@@ -174,39 +180,61 @@ RUN if [ "$PulseAudio" = "socket" ]; then \
         echo "PULSE_SERVER=tcp:127.0.0.1:4713" >> /etc/environment; \
     fi
 
-RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
-        if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
-            echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment; \
-            echo 'GALLIUM_DRIVER=kgsl' >> /etc/environment; \
-            echo 'FD_FORCE_KGSL=1' >> /etc/environment; \
-        elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ]; then \
-            echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment; \
-            echo 'FD_FORCE_KGSL=1' >> /etc/environment; \
-        fi; \
+RUN <<'EOF_ENV'
+    set -eu
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ]; then
+        if [ "${DISPLAY_BACKEND:-}" = "anland-wayland" ]; then
+            if [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" != "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
+                echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment
+                echo 'GALLIUM_DRIVER=kgsl' >> /etc/environment
+                echo 'FD_FORCE_KGSL=1' >> /etc/environment
+            fi
+        elif [ "${DISPLAY_BACKEND:-}" = "zygone-wayland" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
+            echo 'MESA_LOADER_DRIVER_OVERRIDE=kgsl' >> /etc/environment
+            echo 'FD_FORCE_KGSL=1' >> /etc/environment
+        fi
     fi
+EOF_ENV
 
 # 配置桌面会话与可选输入法
 COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
-    set -e
+    set -eu
 
-    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "$DISPLAY_BACKEND" = "x11" ] ; then
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] && [ "${DISPLAY_BACKEND:-}" = "x11" ] ; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform
 EOF
     fi
-    echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> /home/${USERNAME}/.bashrc
-    /usr/local/sbin/configure-desktop "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$USERNAME"
+
+    effective_universal_gpu="$(
+        ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+        DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+        ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+        DESKTOP="${DESKTOP:-}" \
+        /usr/local/sbin/install-rootfs-gpu-drivers init-universal-state
+    )"
+
+    echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> "/home/${USERNAME:-}/.bashrc"
+    ENABLE_UNIVERSAL_GPU="$effective_universal_gpu" \
+        /usr/local/sbin/configure-desktop "${DESKTOP:-}" "${DISPLAY_BACKEND:-}" "${DESKTOP_AUTOSTART:-}" "${USERNAME:-}"
     rm -rf /tmp/droidspaces-start
 EOF_RUN
 
 # 下载并安装 Mesa
-RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
-        /usr/local/sbin/install-mesa --1; \
-    else \
-        echo "--> [跳过] 未开启 Mesa 驱动安装"; \
-    fi
+RUN <<'EOF_MESA'
+    set -eu
+    ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+    DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+    ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+    INSTALL_ADRENO_DRIVER_ARG="${INSTALL_ADRENO_DRIVER_ARG:-true}" \
+    INSTALL_MALI_DRIVERS_ARG="${INSTALL_MALI_DRIVERS_ARG:-true}" \
+    MALI_INSTALL_ARGS="${MALI_INSTALL_ARGS:-mali-lfdevs mali-alhkxsj}" \
+    MALI_INSTALL_EXTRA_ARGS="${MALI_INSTALL_EXTRA_ARGS:-}" \
+    DESKTOP="${DESKTOP:-}" \
+    /usr/local/sbin/install-rootfs-gpu-drivers install
+EOF_MESA
 
 # 安装并配置原生 ARM64 Google Chrome；可用 -C false 跳过。
 RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
@@ -352,7 +380,13 @@ if [ -f /etc/logrotate.conf ]; then
     fi
 fi
 
-echo "Post-extraction fixes applied on $(date)" > /etc/droidspaces
+marker_text="Post-extraction fixes applied on $(date)"
+if [ -d /etc/droidspaces ]; then
+    printf '%s\n' "$marker_text" > /etc/droidspaces/post-extraction
+    chmod 0644 /etc/droidspaces/post-extraction
+else
+    printf '%s\n' "$marker_text" > /etc/droidspaces
+fi
 EOF_RUN
 
 # 注入 binfmt 服务脚本
@@ -384,7 +418,12 @@ RUN if [ "$ENABLE_systemd257_ARG" = "true" ]; then \
 
 # 彻底清理 pacman 缓存
 # 打包前删除仅用于构建的一次性脚本；TUI 和运行时脚本保留。
-RUN rm -f \
+RUN ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+    DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+    ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+    DESKTOP="${DESKTOP:-}" \
+    /usr/local/sbin/install-rootfs-gpu-drivers finalize && \
+    rm -f \
         /usr/local/sbin/configure-chrome \
         /usr/local/sbin/configure-desktop \
         /usr/local/sbin/install-desktop \

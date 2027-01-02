@@ -104,11 +104,29 @@ DISPLAY_BACKEND=$backend
 EOF
 chmod 0644 "$config"
 
+resolve_start_template() {
+    local name="$1"
+    if [[ -f "$templates/$name" ]]; then
+        printf '%s\n' "$templates/$name"
+    elif [[ -f "$rootfs/usr/local/share/droidspaces/start/$name" ]]; then
+        printf '%s\n' "$rootfs/usr/local/share/droidspaces/start/$name"
+    else
+        return 1
+    fi
+}
+
+universal_gpu=false
+if [[ "$backend" == anland-wayland && "$desktop" != none ]]; then
+    if [[ "${ENABLE_UNIVERSAL_GPU:-false}" == true || -f "$rootfs/etc/droidspaces/gpu.conf" ]]; then
+        universal_gpu=true
+    fi
+fi
+
 # 桌面专属环境必须在 Dockerfile 完成 /etc/environment 后配置。
 if [[ "$desktop" != none ]]; then
     profile="$profile_dir/$desktop.sh"
     [[ -x "$profile" ]] || { echo "桌面配置脚本不存在或不可执行：$profile" >&2; exit 1; }
-    ROOTFS_DIR="$rootfs" DROIDSPACES_DESKTOP="$desktop" "$profile" configure-environment "$backend"
+    ROOTFS_DIR="$rootfs" DROIDSPACES_DESKTOP="$desktop" DROIDSPACES_UNIVERSAL_GPU="$universal_gpu" "$profile" configure-environment "$backend"
 fi
 
 if [[ "$desktop" == anland-next ]]; then
@@ -165,4 +183,32 @@ if [[ "$autostart" == true ]]; then
     install -d -m 0755 "$rootfs/etc/systemd/system/multi-user.target.wants"
     ln -sfn /etc/systemd/system/desktop-session.service \
         "$rootfs/etc/systemd/system/multi-user.target.wants/desktop-session.service"
+fi
+
+if [[ "$universal_gpu" == true ]]; then
+    if [[ "$(id -u)" -eq 0 ]]; then
+        install -d -m 0755 -o 1000 -g 1000 "$rootfs/var/lib/droidspaces-gpu"
+    else
+        install -d -m 0755 "$rootfs/var/lib/droidspaces-gpu"
+    fi
+    install -d -m 0755 "$rootfs/etc/tmpfiles.d"
+    printf 'd /run/droidspaces-gpu 0755 1000 1000 -\n' > "$rootfs/etc/tmpfiles.d/droidspaces-gpu.conf"
+    chmod 0644 "$rootfs/etc/tmpfiles.d/droidspaces-gpu.conf"
+
+    if [[ -f "$rootfs/etc/systemd/system/desktop-session.service" ]]; then
+        gpu_init_unit="$(resolve_start_template droidspaces-gpu-init.service)" || {
+            echo "缺少 GPU 初始化单元模板：droidspaces-gpu-init.service" >&2
+            exit 1
+        }
+        gpu_dropin="$(resolve_start_template desktop-session-gpu.conf)" || {
+            echo "缺少桌面 GPU 依赖模板：desktop-session-gpu.conf" >&2
+            exit 1
+        }
+        install -Dm0644 "$gpu_init_unit" \
+            "$rootfs/etc/systemd/system/droidspaces-gpu-init.service"
+        install -Dm0644 "$gpu_dropin" \
+            "$rootfs/etc/systemd/system/desktop-session.service.d/20-gpu.conf"
+    elif [[ "$autostart" == false ]]; then
+        echo "提示：桌面自动启动已关闭（autostart=false），未安装 droidspaces-gpu-init.service。首次手动启动前请先执行 systemd-tmpfiles --create /etc/tmpfiles.d/droidspaces-gpu.conf（若 /run/droidspaces-gpu 尚未创建），再以 uid 1000 运行 /usr/local/libexec/droidspaces/gpu-init（或使用 droidspaces-gpu 配置）。" >&2
+    fi
 fi

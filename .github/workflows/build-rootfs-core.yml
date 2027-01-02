@@ -36,6 +36,10 @@ on:
       enable_mesa:
         required: true
         type: boolean
+      gpu_driver:
+        required: false
+        type: string
+        default: ''
       nosnap:
         required: true
         type: boolean
@@ -99,6 +103,10 @@ jobs:
       pulseaudio_effective: ${{ steps.find-templates.outputs.pulseaudio_effective }}
       build_id: ${{ steps.prep.outputs.build_id }}
       build_date: ${{ steps.prep.outputs.build_date }}
+      gpu_driver_mode: ${{ steps.gpu-check.outputs.gpu_driver_mode }}
+      gpu_driver_label: ${{ steps.gpu-check.outputs.gpu_driver_label }}
+      install_adreno_driver: ${{ steps.gpu-check.outputs.install_adreno_driver }}
+      install_mali_drivers: ${{ steps.gpu-check.outputs.install_mali_drivers }}
     steps:
       - name: ${{ inputs.ui_language == 'zh' && '检出仓库' || 'Checkout repository' }}
         uses: actions/checkout@v5
@@ -370,6 +378,160 @@ jobs:
             "Wayland package repository: $WAYLAND_PACKAGE_REPOSITORY"
           message "最终 PulseAudio 设置：$SUMMARY_PULSE" "Final PulseAudio value: $SUMMARY_PULSE"
 
+      - name: ${{ inputs.ui_language == 'zh' && '解析 GPU 选项并检查 Release 资产可用性' || 'Resolve GPU selection and check release assets' }}
+        id: gpu-check
+        env:
+          UI_LANGUAGE: ${{ inputs.ui_language }}
+          WAYLAND_PACKAGE_REPOSITORY: ${{ inputs.wayland_package_repository || 'Goldzxcbug/droidspaces-package' }}
+          ENABLE_MESA: ${{ inputs.enable_mesa }}
+          GPU_DRIVER_INPUT: ${{ inputs.gpu_driver }}
+          BUILD_MATRIX: ${{ steps.find-templates.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/release-download.sh
+
+          msg() {
+            if [ "$UI_LANGUAGE" = zh ]; then
+              printf '%s\n' "$1"
+            else
+              printf '%s\n' "$2"
+            fi
+          }
+
+          fail() {
+            msg "$1" "$2" >&2
+            exit 1
+          }
+
+          case "${GPU_DRIVER_INPUT:-}" in
+            "")
+              if [ "$ENABLE_MESA" = "true" ]; then
+                gpu_driver_mode="all"
+              else
+                gpu_driver_mode="none"
+              fi
+              ;;
+            all|ALL) gpu_driver_mode="all" ;;
+            "高通GPU"|"Qualcomm GPU"|adreno|qualcomm) gpu_driver_mode="adreno" ;;
+            "天玑GPU(双驱动)"|"Mali GPU (Dual Drivers)"|mali) gpu_driver_mode="mali" ;;
+            none|NONE) gpu_driver_mode="none" ;;
+            *)
+              fail "不支持的 gpu_driver 选项：${GPU_DRIVER_INPUT}" \
+                "Unsupported gpu_driver selection: ${GPU_DRIVER_INPUT}"
+              ;;
+          esac
+
+          case "$gpu_driver_mode" in
+            all)
+              install_adreno=true
+              install_mali=true
+              if [ "$UI_LANGUAGE" = zh ]; then gpu_driver_label="all（高通 GPU + 天玑 Mali 双驱动）"; else gpu_driver_label="all (Qualcomm GPU + Mali Dual Drivers)"; fi
+              ;;
+            adreno)
+              install_adreno=true
+              install_mali=false
+              if [ "$UI_LANGUAGE" = zh ]; then gpu_driver_label="高通GPU"; else gpu_driver_label="Qualcomm GPU"; fi
+              ;;
+            mali)
+              install_adreno=false
+              install_mali=true
+              if [ "$UI_LANGUAGE" = zh ]; then gpu_driver_label="天玑GPU(双驱动)"; else gpu_driver_label="Mali GPU (Dual Drivers)"; fi
+              ;;
+            none)
+              install_adreno=false
+              install_mali=false
+              gpu_driver_label="none"
+              ;;
+          esac
+
+          {
+            echo "gpu_driver_mode=$gpu_driver_mode"
+            echo "gpu_driver_label=$gpu_driver_label"
+            echo "install_adreno_driver=$install_adreno"
+            echo "install_mali_drivers=$install_mali"
+          } >> "$GITHUB_OUTPUT"
+
+          msg "GPU 驱动选择：$gpu_driver_label（mode=$gpu_driver_mode）" \
+            "GPU driver selection: $gpu_driver_label (mode=$gpu_driver_mode)"
+
+          if [ "$gpu_driver_mode" = "none" ]; then
+            msg "已关闭 GPU 驱动预装，跳过 Release 资产检查。" "GPU driver preinstall disabled; skipping release asset check."
+            exit 0
+          fi
+
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf -- "$TMP_DIR"' EXIT
+
+          # 1. Verify Adreno/Mesa distribution manifest when Adreno is selected
+          if [ "$install_adreno" = "true" ]; then
+            mesa_manifest_url="https://github.com/${WAYLAND_PACKAGE_REPOSITORY}/releases/download/mesa-for-android-container/mesa-distribution-manifest"
+            mesa_manifest="$TMP_DIR/mesa-distribution-manifest"
+            msg "正在检查高通 Mesa 分发清单：$mesa_manifest_url" "Checking Qualcomm Mesa distribution manifest: $mesa_manifest_url"
+            if ! download_release_asset "$mesa_manifest_url" "$mesa_manifest" --retry 3 --connect-timeout 20 || [ ! -s "$mesa_manifest" ]; then
+              fail "无法获取或校验 Mesa 分发清单（$mesa_manifest_url）。请先在 ${WAYLAND_PACKAGE_REPOSITORY} 运行 distribute-mesa.yml 分发资产，或调整 GPU 选项。" \
+                "Mesa distribution manifest is missing, unreachable, or empty ($mesa_manifest_url). Run distribute-mesa.yml in ${WAYLAND_PACKAGE_REPOSITORY} first, or adjust gpu_driver."
+            fi
+            msg "高通 Mesa 分发清单可用。" "Qualcomm Mesa distribution manifest is available."
+          fi
+
+          # 2. If Mali drivers are selected and matrix contains universal Anland Wayland desktop target(s),
+          #    verify mesa-for-android-container Mali manifest contains valid debian13 arm64 entries for both providers.
+          needs_mali=false
+          if [ "$install_mali" = "true" ]; then
+            if jq -e 'any(.[]; ((.template | ascii_downcase) as $t | ($t == "debian-13" or $t == "debian13" or $t == "ubuntu-26" or $t == "ubuntu26" or $t == "arch" or $t == "fedora-43" or $t == "fedora-44" or $t == "fedora-45")) and .display_backend == "anland-wayland" and .desktop != "none")' <<< "$BUILD_MATRIX" >/dev/null; then
+              needs_mali=true
+            elif [ "$gpu_driver_mode" = "mali" ]; then
+              msg "提示：当前构建目标不包含通用 Anland Wayland 桌面镜像（Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45），Ubuntu 24/25 及非 Anland 后端暂不支持 Mali 双驱动预装。" \
+                "Notice: Build matrix contains no universal Anland Wayland desktop target (Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45); Mali dual-driver preinstall is not enabled for Ubuntu 24/25 or non-Anland backends."
+            fi
+          fi
+
+          if [ "$needs_mali" = "true" ]; then
+            mali_manifest_url="https://github.com/${WAYLAND_PACKAGE_REPOSITORY}/releases/download/mesa-for-android-container/mali-kbase-distribution-manifest"
+            mali_manifest="$TMP_DIR/mali-kbase-distribution-manifest"
+            msg "检测到通用 Anland Wayland 桌面构建且已启用天玑 Mali 双驱动，正在检查：$mali_manifest_url" \
+              "Detected universal Anland Wayland desktop target with Mali dual drivers enabled; checking: $mali_manifest_url"
+            if ! download_release_asset "$mali_manifest_url" "$mali_manifest" --retry 3 --connect-timeout 20 || [ ! -s "$mali_manifest" ]; then
+              fail "无法获取或校验 Mali Kbase 分发清单（$mali_manifest_url）。请先在 ${WAYLAND_PACKAGE_REPOSITORY} 运行 distribute-mesa.yml（设置 distribute_mali_kbase=true），或改选仅高通GPU。" \
+                "Mali Kbase distribution manifest is missing, unreachable, or empty ($mali_manifest_url). Run distribute-mesa.yml with distribute_mali_kbase=true in ${WAYLAND_PACKAGE_REPOSITORY} first, or select Qualcomm GPU only."
+            fi
+
+            mali_rc=0
+            awk -F '\t' '
+              { sub(/\r$/, "") }
+              /^[[:space:]]*$/ { next }
+              $1 ~ /^(format|release_tag|generated_at)=/ {
+                if ($1 ~ /^format=/) { fmt = substr($1, 8) }
+                if ($1 ~ /^release_tag=/) { rel_tag = substr($1, 13) }
+                next
+              }
+              $1 == "sha256" && $3 == "asset" && $4 == "provider" { header = 1; next }
+              header && NF >= 9 && $1 != "" && $2 != "" && $3 != "" && $4 != "" && $5 != "" && $8 == "debian13" && $9 == "arm64" {
+                if ($4 == "mali-lfdevs") {
+                  lfdevs++
+                } else if ($4 == "mali-alhkxsj") {
+                  alhkxsj++
+                  asset_l = tolower($3)
+                  if (asset_l ~ /(vulkan|panvk)/) { alhkxsj_vk++ }
+                  if (asset_l ~ /(gl|panfrost)/) { alhkxsj_gl++ }
+                }
+              }
+              END {
+                if (fmt != "" && fmt != "1") exit 2
+                if (rel_tag != "" && rel_tag != "mesa-for-android-container" && rel_tag != "mesa-mali-kbase") exit 6
+                if (!header) exit 3
+                if (lfdevs < 1) exit 4
+                if (alhkxsj < 2 || alhkxsj_vk < 1 || alhkxsj_gl < 1) exit 5
+              }
+            ' "$mali_manifest" || mali_rc=$?
+            if [ "$mali_rc" -ne 0 ]; then
+              fail "Mali Kbase 分发清单校验失败（错误码 $mali_rc）：debian13/arm64 必须同时包含有效的 mali-lfdevs 与 mali-alhkxsj（Vulkan + GL 双包）条目，且 release_tag 须为 mesa-for-android-container（兼容 mesa-mali-kbase）。请先运行 distribute-mesa.yml（distribute_mali_kbase=true），或改选仅高通GPU。" \
+                "Mali Kbase distribution manifest validation failed (exit $mali_rc): debian13/arm64 must contain valid entries for both mali-lfdevs and mali-alhkxsj (Vulkan + GL packages), and release_tag must be mesa-for-android-container (or legacy mesa-mali-kbase). Run distribute-mesa.yml with distribute_mali_kbase=true first, or select Qualcomm GPU only."
+            fi
+            msg "Mali Kbase 分发清单校验通过（mali-lfdevs + mali-alhkxsj Vulkan/GL 均就绪）。" \
+              "Mali Kbase distribution manifest verified (mali-lfdevs + mali-alhkxsj Vulkan/GL entries present)."
+          fi
+
       - name: ${{ inputs.ui_language == 'zh' && '生成构建信息' || 'Prepare build metadata' }}
         id: prep
         env:
@@ -408,6 +570,9 @@ jobs:
         env:
           ANLAND_RELEASE_REPOSITORY: ${{ inputs.wayland_package_repository }}
           CUSTOM_USERNAME: ${{ inputs.custom_username }}
+          GPU_DRIVER_ARG: ${{ needs.setup.outputs.gpu_driver_mode }}
+          INSTALL_ADRENO_DRIVER_ARG: ${{ needs.setup.outputs.install_adreno_driver }}
+          INSTALL_MALI_DRIVERS_ARG: ${{ needs.setup.outputs.install_mali_drivers }}
         run: |
           chmod +x build_rootfs-native.sh
           ./build_rootfs-native.sh \
@@ -420,7 +585,7 @@ jobs:
             -g "${{ inputs.enable_zh_tz }}" \
             -a "${{ inputs.enable_binfmt }}" \
             -b "${{ inputs.enable_yj }}" \
-            -c "${{ inputs.enable_mesa }}" \
+            -G "${{ needs.setup.outputs.gpu_driver_mode }}" \
             -d "${{ inputs.enable_kfgj }}" \
             -e "${{ inputs.enable_zip }}" \
             -f "${{ inputs.enable_docker }}" \
@@ -489,7 +654,7 @@ jobs:
           ENABLE_SYSTEMD257: ${{ inputs.enable_systemd257 }}
           ENABLE_CHROME: ${{ inputs.enable_chrome }}
           ENABLE_ZH_TZ: ${{ inputs.enable_zh_tz }}
-          ENABLE_MESA: ${{ inputs.enable_mesa }}
+          GPU_DRIVER_LABEL: ${{ needs.setup.outputs.gpu_driver_label }}
           ENABLE_FCITX5: ${{ inputs.enable_srf }}
           ENABLE_BINFMT: ${{ inputs.enable_binfmt }}
           ENABLE_HARDWARE: ${{ inputs.enable_yj }}
@@ -517,13 +682,18 @@ jobs:
           - systemd 257 旧内核兼容：$ENABLE_SYSTEMD257
           - 安装 Google Chrome：$ENABLE_CHROME
           - 使用中文并设置上海时区：$ENABLE_ZH_TZ
-          - 高通骁龙 GPU 支持：$ENABLE_MESA
+          - GPU 支持：$GPU_DRIVER_LABEL
           - Fcitx 5 输入法支持：$ENABLE_FCITX5
           - 跨架构支持：$ENABLE_BINFMT
           - 容器硬件和网络识别：$ENABLE_HARDWARE
           - 开发工具：$ENABLE_DEV_TOOLS
           - 压缩工具：$ENABLE_COMPRESSION
           - Docker：$ENABLE_DOCKER
+
+          ### 通用 GPU 三驱动隔离共存说明
+          - **隔离共存布局**：高通 Adreno（\`adreno\`）、Mali lfdevs（\`mali-lfdevs\`）与 Mali Alhkxsj（\`mali-alhkxsj\`）均独立安装于 \`/opt/droidspaces/gpu/<provider>/<version>/\`，保留发行版官方 Mesa 软件包，无包冲突。
+          - **首次启动单次自动探测**：容器首次启动时自动探测 GPU 硬件并持久化保存已验证的配置；后续会话启动零探测直读已保存配置。使用 \`droidspaces-gpu\` TUI 切换驱动仅更新已保存配置，保留所有已安装驱动目录。
+          - **支持范围**：Debian 13 / Ubuntu 26.04 / Arch Linux / Fedora 43-45 Anland Wayland 通用桌面镜像默认预装三驱动隔离共存（Ubuntu 26.04/Arch/Fedora 对 Debian 13 Mali 二进制做 ABI 依赖提示，不伪造软链）；Ubuntu 24/25 及 Zygone 后端保持原有 Adreno/Mesa 路径。
           EOF
           else
             cat > release-notes.md <<EOF
@@ -544,13 +714,18 @@ jobs:
           - systemd 257 old-kernel compatibility: $ENABLE_SYSTEMD257
           - Google Chrome: $ENABLE_CHROME
           - Use Chinese as Primary Language: $ENABLE_ZH_TZ
-          - Qualcomm Snapdragon GPU Support: $ENABLE_MESA
+          - GPU Support: $GPU_DRIVER_LABEL
           - Input Method Fcitx 5 Support: $ENABLE_FCITX5
           - Cross-architecture Support: $ENABLE_BINFMT
           - Container Hardware and Network Recognition Support: $ENABLE_HARDWARE
           - Development Tools Integration: $ENABLE_DEV_TOOLS
           - Compression Tools Integration: $ENABLE_COMPRESSION
           - Docker Integration: $ENABLE_DOCKER
+
+          ### Universal GPU Three-Driver Isolated Coexistence
+          - **Isolated coexistence**: Adreno (\`adreno\`), Mali lfdevs (\`mali-lfdevs\`), and Mali Alhkxsj (\`mali-alhkxsj\`) are installed independently under \`/opt/droidspaces/gpu/<provider>/<version>/\`, preserving official distro Mesa packages without conflicts.
+          - **First-boot one-shot GPU auto-detection**: Hardware is detected once on first boot and saved as a verified profile; subsequent startups perform zero probes. Switching drivers via the \`droidspaces-gpu\` TUI only updates saved config and keeps all installed driver directories intact.
+          - **Support scope**: Debian 13 / Ubuntu 26.04 / Arch Linux / Fedora 43-45 Anland Wayland universal desktop images include three-driver isolated coexistence by default (Ubuntu 26.04/Arch/Fedora report ABI dependency status for Debian 13 Mali binaries without creating fake symlinks); Ubuntu 24/25 and Zygone retain their existing Adreno/Mesa paths.
           EOF
           fi
 

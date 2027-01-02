@@ -17,12 +17,16 @@ configure_environment() {
         XDG_SESSION_CLASS=user
         XDG_SESSION_TYPE=wayland
         ANLAND_RUNTIME_DIR=/run/anland
-        MESA_LOADER_DRIVER_OVERRIDE=kgsl
-        GALLIUM_DRIVER=kgsl
-        FD_FORCE_KGSL=1
         DISPLAY=:0
         QT_QPA_PLATFORM=wayland
     )
+    if [[ "${DROIDSPACES_UNIVERSAL_GPU:-false}" != true && ! -f "${ROOTFS_DIR:-}/etc/droidspaces/gpu.conf" ]]; then
+        assignments+=(
+            MESA_LOADER_DRIVER_OVERRIDE=kgsl
+            GALLIUM_DRIVER=kgsl
+            FD_FORCE_KGSL=1
+        )
+    fi
 
     [[ "$backend" == anland-wayland ]] || {
         echo "Anland Next 显示后端无效：$backend" >&2

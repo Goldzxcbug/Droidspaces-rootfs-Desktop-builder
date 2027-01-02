@@ -1,0 +1,13 @@
+[Unit]
+Description=Select Droidspaces GPU driver on first desktop start
+ConditionPathExists=!/var/lib/droidspaces-gpu/selected.conf
+Before=desktop-session.service
+
+[Service]
+Type=oneshot
+User=1000
+StateDirectory=droidspaces-gpu
+RuntimeDirectory=droidspaces-gpu
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/local/libexec/droidspaces/gpu-init
+TimeoutStartSec=45s

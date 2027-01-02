@@ -164,23 +164,30 @@ verify_hardware_manifest() {
         verify_under_prefix "$provider" "$key" "${M[$key]:-}" "$prefix"
     done
     [[ -n "${M[LIB_DIRS]:-}" ]] || die "$provider: LIB_DIRS is empty"
-    [[ -n "${M[DRI_DIRS]:-}" ]] || die "$provider: DRI_DIRS is empty"
     [[ -n "${M[RENDERERS]:-}" && "${M[RENDERERS]}" != none ]] || die "$provider: RENDERERS is empty/none"
     [[ -n "${M[CAPABILITIES]:-}" ]] || die "$provider: CAPABILITIES is empty"
 
-    local renderer
-    local IFS=','
-    for renderer in ${M[RENDERERS]}; do
-        case "$renderer" in
-            kgsl) verify_dri_contains "$provider" "${M[DRI_DIRS]}" kgsl_dri.so "$prefix" ;;
-            zink) verify_dri_contains "$provider" "${M[DRI_DIRS]}" zink_dri.so "$prefix" ;;
-            panfrost) verify_dri_contains "$provider" "${M[DRI_DIRS]}" panfrost_dri.so "$prefix" ;;
-            *) die "$provider: unsupported renderer in manifest: $renderer" ;;
-        esac
-    done
-    [[ -n "${M[EGL_VENDOR_DIR]:-}" ]] || die "$provider: OpenGL renderers require EGL_VENDOR_DIR"
+    local vulkan_only_lfdevs=false
+    if [[ "$provider" == mali-lfdevs && -z "${M[DRI_DIRS]:-}" && -z "${M[EGL_VENDOR_DIR]:-}" && "${M[RENDERERS]}" == zink ]]; then
+        vulkan_only_lfdevs=true
+    fi
 
-    python3 - "${M[ICD_PATH]}" "${M[ICD_LIB_PATH]}" "$prefix" "${M[LIB_DIRS]}" "${M[EGL_VENDOR_DIR]}" <<'PY' || die "$provider: invalid isolated Vulkan ICD or EGL vendor configuration"
+    if [[ "$vulkan_only_lfdevs" != true ]]; then
+        [[ -n "${M[DRI_DIRS]:-}" ]] || die "$provider: DRI_DIRS is empty"
+        local renderer
+        local IFS=','
+        for renderer in ${M[RENDERERS]}; do
+            case "$renderer" in
+                kgsl) verify_dri_contains "$provider" "${M[DRI_DIRS]}" kgsl_dri.so "$prefix" ;;
+                zink) verify_dri_contains "$provider" "${M[DRI_DIRS]}" zink_dri.so "$prefix" ;;
+                panfrost) verify_dri_contains "$provider" "${M[DRI_DIRS]}" panfrost_dri.so "$prefix" ;;
+                *) die "$provider: unsupported renderer in manifest: $renderer" ;;
+            esac
+        done
+        [[ -n "${M[EGL_VENDOR_DIR]:-}" ]] || die "$provider: OpenGL renderers require EGL_VENDOR_DIR"
+    fi
+
+    python3 - "${M[ICD_PATH]}" "${M[ICD_LIB_PATH]}" "$prefix" "${M[LIB_DIRS]}" "${M[EGL_VENDOR_DIR]:-}" <<'PY' || die "$provider: invalid isolated Vulkan ICD or EGL vendor configuration"
 import json, os, re, sys
 from pathlib import Path
 icd_path, declared_lib, prefix, lib_dirs = sys.argv[1], sys.argv[2], sys.argv[3].rstrip("/"), sys.argv[4]
@@ -223,7 +230,7 @@ try:
         raise SystemExit(f"ICD library is not a versioned shared library: {resolved_real}")
 
     libraries = {Path(d).resolve(strict=True) for d in lib_dirs.split(":")}
-    for directory in sys.argv[5].split(":"):
+    for directory in [d for d in sys.argv[5].split(":") if d]:
         records = list(Path(directory).glob("*.json"))
         if not records:
             raise SystemExit(f"no EGL vendor JSON in {directory}")

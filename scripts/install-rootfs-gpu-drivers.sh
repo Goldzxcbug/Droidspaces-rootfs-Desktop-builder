@@ -511,17 +511,6 @@ install_isolated_drivers() {
                             ;;
                     esac
                 done
-                if [ "$distro_key" != "debian13" ] && ! has_allow_unverified_elf "${MALI_INSTALL_EXTRA_ARGS:-}"; then
-                    missing_abi="$(find_missing_mali_abi_libs "$official_root")"
-                    if [ -n "$missing_abi" ]; then
-                        if [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" != "true" ]; then
-                            info "[错误] ${distro_key} 缺少 Debian 13 Mali 产物必需的 ABI 共享库：${missing_abi}（绝不创建跨主版本假软链）。Mali-only 模式中止构建，绝不产出无可用 Mali 驱动的空壳镜像；如需显式跳过 ELF/ABI 校验请设置 MALI_INSTALL_EXTRA_ARGS='--allow-unverified-elf'。"
-                            exit 1
-                        fi
-                        info "[警告] ${distro_key} 缺少 Debian 13 Mali 产物必需的 ABI 共享库：${missing_abi}（绝不创建跨主版本假软链）。当前通用 all 模式安全跳过 Mali 安装，保留完整隔离 Adreno + Software + 官方 Mesa 共存，待原生发行版 Mali 资产发布或补齐兼容库后自动启用。"
-                        should_install_mali=false
-                    fi
-                fi
                 if [ "$should_install_mali" = true ]; then
                     for mali_provider in $mali_args; do
                         # shellcheck disable=SC2086

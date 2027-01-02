@@ -73,7 +73,7 @@ on:
         type: boolean
         default: false
       gpu_driver:
-        description: GPU support (Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45 Anland Wayland support Qualcomm + Mali dual drivers; Ubuntu 24/25 and other backends support Qualcomm only)
+        description: GPU drivers (desktop images support Qualcomm + Mali dual drivers; Ubuntu 25 and CLI-only support Qualcomm only)
         required: true
         type: choice
         default: all

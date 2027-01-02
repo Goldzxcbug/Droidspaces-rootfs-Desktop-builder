@@ -182,7 +182,7 @@ main() {
         install_file etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf \
             /etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf 0644
     fi
-    if [[ "$BACKEND" == anland-wayland && "$DESKTOP_NAME" != none ]]; then
+    if [[ ( "$BACKEND" == anland-wayland || "$BACKEND" == zygone-wayland || "$BACKEND" == x11 ) && "$DESKTOP_NAME" != none ]]; then
         for name in droidspaces-gpu-init.service desktop-session-gpu.conf; do
             if [[ -f "$SCRIPT_DIR/start/$name" && ! -L "$SCRIPT_DIR/start/$name" ]]; then
                 install_file "start/$name" "/usr/local/share/droidspaces/start/$name" 0644

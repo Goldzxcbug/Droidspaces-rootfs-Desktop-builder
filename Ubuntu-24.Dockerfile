@@ -9,8 +9,11 @@ ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
 ARG ENABLE_yj_ARG
 ARG ENABLE_mesa_ARG
+ARG ENABLE_UNIVERSAL_GPU_ARG=true
 ARG INSTALL_ADRENO_DRIVER_ARG=true
 ARG INSTALL_MALI_DRIVERS_ARG=true
+ARG MALI_INSTALL_ARGS="mali-lfdevs mali-alhkxsj"
+ARG MALI_INSTALL_EXTRA_ARGS=""
 ARG ENABLE_kfgj_ARG
 ARG ENABLE_zip_ARG
 ARG ENABLE_docker_ARG
@@ -18,6 +21,7 @@ ARG ENABLE_srf_ARG
 ARG ENABLE_nosnap_ARG
 ARG ENABLE_systemd257_ARG
 ARG ENABLE_chrome_ARG=true
+ARG ANLAND_RELEASE_REPOSITORY=Goldzxcbug/droidspaces-package
 ARG USERNAME
 ######################################################
 
@@ -134,27 +138,43 @@ RUN if [ "$PulseAudio" = "socket" ]; then \
 # 配置桌面会话与可选输入法
 COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
-    set -e
+    set -eu
 
-    if [ "$ENABLE_mesa_ARG" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] ; then
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] && { [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" != "true" ] || [ "${DESKTOP:-none}" = "none" ]; }; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform
 EOF
     fi
 
-    echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> /home/${USERNAME}/.bashrc
-    /usr/local/sbin/configure-desktop "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$USERNAME"
+    effective_universal_gpu="$(
+        ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+        DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+        ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+        DESKTOP="${DESKTOP:-}" \
+        /usr/local/sbin/install-rootfs-gpu-drivers init-universal-state
+    )"
+
+    echo 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' >> "/home/${USERNAME:-}/.bashrc"
+    ENABLE_UNIVERSAL_GPU="$effective_universal_gpu" \
+        /usr/local/sbin/configure-desktop "${DESKTOP:-}" "${DISPLAY_BACKEND:-}" "${DESKTOP_AUTOSTART:-}" "${USERNAME:-}"
     rm -rf /tmp/droidspaces-start
 EOF_RUN
 
-RUN if [ "$ENABLE_mesa_ARG" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then \
-        /usr/local/sbin/install-mesa --1; \
-    elif [ "$ENABLE_mesa_ARG" = "true" ] && [ "${INSTALL_MALI_DRIVERS_ARG:-true}" = "true" ]; then \
-        echo "--> [提示] Ubuntu 24.04 尚未移植天玑 Mali 双驱动，跳过高通 Mesa 覆盖安装"; \
-    else \
-        echo "--> [跳过] 未开启 Mesa 驱动安装"; \
-    fi
+# Mesa 驱动适配
+RUN <<'EOF_MESA'
+    set -eu
+    ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+    DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+    ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+    INSTALL_ADRENO_DRIVER_ARG="${INSTALL_ADRENO_DRIVER_ARG:-true}" \
+    INSTALL_MALI_DRIVERS_ARG="${INSTALL_MALI_DRIVERS_ARG:-true}" \
+    MALI_INSTALL_ARGS="${MALI_INSTALL_ARGS:-mali-lfdevs mali-alhkxsj}" \
+    MALI_INSTALL_EXTRA_ARGS="${MALI_INSTALL_EXTRA_ARGS:-}" \
+    ANLAND_RELEASE_REPOSITORY="${ANLAND_RELEASE_REPOSITORY:-Goldzxcbug/droidspaces-package}" \
+    DESKTOP="${DESKTOP:-}" \
+    /usr/local/sbin/install-rootfs-gpu-drivers install
+EOF_MESA
 
 # 安装并配置原生 ARM64 Google Chrome；可用 -C false 跳过。
 RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
@@ -306,7 +326,13 @@ fi
 
 
 # 写入修复完成的标记和时间戳
-echo "Post-extraction fixes applied on $(date)" > /etc/droidspaces
+marker_text="Post-extraction fixes applied on $(date)"
+if [ -d /etc/droidspaces ]; then
+    printf '%s\n' "$marker_text" > /etc/droidspaces/post-extraction
+    chmod 0644 /etc/droidspaces/post-extraction
+else
+    printf '%s\n' "$marker_text" > /etc/droidspaces
+fi
 EOF_RUN
 
 
@@ -355,7 +381,12 @@ RUN if [ "$ENABLE_systemd257_ARG" = "true" ]; then \
 
 # 最终清理 APT 包管理器缓存，尽可能缩减镜像层体积
 # 打包前删除仅用于构建的一次性脚本；TUI 和运行时脚本保留。
-RUN rm -f \
+RUN ENABLE_mesa_ARG="${ENABLE_mesa_ARG:-}" \
+    DISPLAY_BACKEND="${DISPLAY_BACKEND:-}" \
+    ENABLE_UNIVERSAL_GPU_ARG="${ENABLE_UNIVERSAL_GPU_ARG:-true}" \
+    DESKTOP="${DESKTOP:-}" \
+    /usr/local/sbin/install-rootfs-gpu-drivers finalize && \
+    rm -f \
         /usr/local/sbin/configure-chrome \
         /usr/local/sbin/configure-desktop \
         /usr/local/sbin/install-desktop \

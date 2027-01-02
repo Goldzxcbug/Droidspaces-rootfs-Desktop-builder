@@ -116,7 +116,7 @@ resolve_start_template() {
 }
 
 universal_gpu=false
-if [[ "$backend" == anland-wayland && "$desktop" != none ]]; then
+if [[ ( "$backend" == anland-wayland || "$backend" == zygone-wayland || "$backend" == x11 ) && "$desktop" != none ]]; then
     if [[ "${ENABLE_UNIVERSAL_GPU:-false}" == true || -f "$rootfs/etc/droidspaces/gpu.conf" ]]; then
         universal_gpu=true
     fi

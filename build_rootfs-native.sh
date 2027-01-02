@@ -177,8 +177,8 @@ if [[ "$DESKTOP" == none && "$DESKTOP_AUTOSTART" == true ]]; then
   exit 1
 fi
 
-if [[ "$GPU_DRIVER_MODE" == "mali" ]] && ! { universal_gpu_target_supported "$PREFIX" && [[ "$DISPLAY_BACKEND" == "anland-wayland" && "$DESKTOP" != "none" ]]; }; then
-  echo "提示：仅通用 Anland Wayland 桌面镜像（Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45）支持天玑 Mali 双驱动预装，当前目标 ($PREFIX/$DESKTOP/$DISPLAY_BACKEND) 将跳过自定义 GPU 驱动安装。" >&2
+if [[ "$GPU_DRIVER_MODE" == "mali" ]] && ! { universal_gpu_target_supported "$PREFIX" && [[ "$DESKTOP" != "none" ]]; }; then
+  echo "提示：仅支持通用 GPU 的桌面镜像（Debian 13 / Ubuntu 24.04 / Ubuntu 26.04 / Arch / Fedora 43-45）支持天玑 Mali 双驱动预装，当前目标 ($PREFIX/$DESKTOP/$DISPLAY_BACKEND) 将跳过自定义 GPU 驱动安装。" >&2
   ENABLE_mesa="false"
 fi
 
@@ -202,7 +202,7 @@ mkdir -p -- "$REPO_DIR/.build" || exit 1
 TUI_DIR="$(mktemp -d "$REPO_DIR/.build/tui.XXXXXXXX")" || exit 1
 trap 'rm -rf -- "$TUI_DIR"; rm -f -- "$TUI_DIR.lock"' EXIT
 tui_args=(--output "$TUI_DIR" --source "${DROIDSPACES_TUI_SOURCE:-github}")
-if universal_gpu_target_supported "$PREFIX" && [[ "$DISPLAY_BACKEND" == anland-wayland && "$DESKTOP" != none && "${ENABLE_mesa:-false}" == true ]]; then
+if universal_gpu_target_supported "$PREFIX" && [[ "$DESKTOP" != none && "${ENABLE_mesa:-false}" == true ]]; then
   tui_args+=("--require-gpu=$GPU_DRIVER_MODE")
 fi
 if ! bash "$REPO_DIR/scripts/sync-tui.sh" "${tui_args[@]}"; then

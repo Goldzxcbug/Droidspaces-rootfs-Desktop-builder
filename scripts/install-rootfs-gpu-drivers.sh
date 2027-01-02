@@ -11,10 +11,13 @@ info() { printf -- '--> %s\n' "$*" >&2; }
 
 is_universal_requested() {
     [ "${ENABLE_mesa_ARG:-}" = "true" ] &&
-        [ "${DISPLAY_BACKEND:-}" = "anland-wayland" ] &&
         [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" = "true" ] &&
         [ -n "${DESKTOP:-}" ] &&
-        [ "${DESKTOP:-}" != "none" ]
+        [ "${DESKTOP:-}" != "none" ] || return 1
+    case "${DISPLAY_BACKEND:-}" in
+        anland-wayland|zygone-wayland|x11) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 read_os_release_field() {
@@ -41,10 +44,27 @@ detect_distro_key() {
     ver="$(read_os_release_field "$os_release" VERSION_ID || true)"
     case "${id}:${ver}" in
         debian:13|debian:13.*) printf '%s\n' debian13 ;;
+        ubuntu:24.04|ubuntu:24.04.*) printf '%s\n' ubuntu24 ;;
         ubuntu:26.04|ubuntu:26.04.*) printf '%s\n' ubuntu26 ;;
         arch:*|archarm:*|archlinux:*) printf '%s\n' arch ;;
         fedora:43|fedora:44|fedora:45|fedora:43.*|fedora:44.*|fedora:45.*) printf '%s\n' fedora ;;
         *) printf '%s\n' "unsupported:${id}:${ver}" ;;
+    esac
+}
+
+detect_mali_manifest_distro() {
+    local os_release="$1" id ver
+    id="$(read_os_release_field "$os_release" ID)" || die "cannot read $os_release"
+    ver="$(read_os_release_field "$os_release" VERSION_ID || true)"
+    case "${id}:${ver}" in
+        debian:13|debian:13.*) printf '%s\n' debian13 ;;
+        ubuntu:24.04|ubuntu:24.04.*) printf '%s\n' ubuntu24.04 ;;
+        ubuntu:26.04|ubuntu:26.04.*) printf '%s\n' ubuntu26.04 ;;
+        arch:*|archarm:*|archlinux:*) printf '%s\n' archlinux ;;
+        fedora:43|fedora:43.*) printf '%s\n' fedora43 ;;
+        fedora:44|fedora:44.*) printf '%s\n' fedora44 ;;
+        fedora:45|fedora:45.*) printf '%s\n' fedora45 ;;
+        *) printf '%s\n' "" ;;
     esac
 }
 
@@ -160,7 +180,7 @@ install_universal_apt() {
             official_pkgs+=(mesa-libgallium)
             has_mesa_libgallium=true
         else
-            info "[提示] Ubuntu 26.04 仓库未提供 mesa-libgallium，跳过该可选元包。"
+            info "[提示] ${distro_key} 仓库未提供 mesa-libgallium，跳过该可选元包。"
         fi
     fi
     official_pkgs+=("${extra_pkgs[@]}")
@@ -176,7 +196,7 @@ install_universal_apt() {
                 if apt-cache show "$dep" >/dev/null 2>&1; then
                     mali_deps+=("$dep")
                 else
-                    info "[ABI 提示] Ubuntu 26.04 仓库缺少 Mali 依赖 ${dep}（绝不创建跨主版本假软链）。"
+                    info "[ABI 提示] ${distro_key} 仓库未提供可选依赖 ${dep}，跳过。"
                 fi
             done
             if ((${#mali_deps[@]} > 0)); then
@@ -455,11 +475,134 @@ post_check_fedora() {
     rm -rf "${dnf_cache_dir:?}"/*
 }
 
+has_explicit_mali_payload_arg() {
+    local extra="${1:-}" tok
+    for tok in $extra; do
+        case "$tok" in
+            --archive|--archive=*|--debs|--debs=*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+normalize_vulkan_only_lfdevs_manifest() {
+    local manifest_file="$1"
+    [ -f "$manifest_file" ] || return 0
+    if grep -qx 'DRIVER_ID=mali-lfdevs' "$manifest_file" &&
+       grep -qx 'DRI_DIRS=' "$manifest_file" &&
+       grep -qx 'EGL_VENDOR_DIR=' "$manifest_file" &&
+       grep -qx 'RENDERERS=none' "$manifest_file"; then
+        local tmp_mf
+        tmp_mf="$(mktemp "${manifest_file}.tmp.XXXXXXXX")"
+        awk '
+            /^RENDERERS=none$/ { print "RENDERERS=zink"; next }
+            /^CAPABILITIES=vulkan$/ { print "CAPABILITIES=vulkan,zink"; next }
+            { print }
+        ' "$manifest_file" > "$tmp_mf"
+        chmod 0644 "$tmp_mf"
+        mv -f -- "$tmp_mf" "$manifest_file"
+        info "[提示] 已将纯 Vulkan mali-lfdevs 清单归一化为 RENDERERS=zink（搭配系统官方 Mesa Zink）"
+    fi
+}
+
+install_mali_provider_with_distro_payload() {
+    local install_mesa_bin="$1" mali_provider="$2" manifest_distro="$3" work_dir="$4"
+    local repo="${ANLAND_RELEASE_REPOSITORY:-Goldzxcbug/droidspaces-package}"
+    local manifest_file="$work_dir/mali-kbase-distribution-manifest"
+    local manifest_url="https://github.com/${repo}/releases/download/mesa-for-android-container/mali-kbase-distribution-manifest"
+
+    if has_explicit_mali_payload_arg "${MALI_INSTALL_EXTRA_ARGS:-}" || [ -z "$manifest_distro" ]; then
+        # shellcheck disable=SC2086
+        "$install_mesa_bin" --install-mali "$mali_provider" ${MALI_INSTALL_EXTRA_ARGS:-}
+        return 0
+    fi
+
+    if [ ! -s "$manifest_file" ]; then
+        info "[Mali] 下载分发清单：$manifest_url"
+        curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$manifest_file" "$manifest_url" || \
+            die "无法下载 Mali Kbase 分发清单：$manifest_url"
+    fi
+
+    local rel_tag parsed_rows
+    rel_tag="$(awk -F '=' '/^release_tag=/{ sub(/\r$/, "", $2); print $2; exit }' "$manifest_file")"
+    rel_tag="${rel_tag:-mesa-for-android-container}"
+    case "$rel_tag" in
+        mesa-for-android-container|mesa-mali-kbase) ;;
+        *) die "无效的 Mali 分发清单 release_tag：$rel_tag" ;;
+    esac
+
+    parsed_rows="$(awk -F '\t' -v prov="$mali_provider" -v want_distro="$manifest_distro" '
+        { sub(/\r$/, "") }
+        $1 == "sha256" && $3 == "asset" && $4 == "provider" { header = 1; next }
+        header && NF >= 9 && $4 == prov && $8 == want_distro && ($9 == "arm64" || $9 == "aarch64") {
+            print
+        }
+    ' "$manifest_file")"
+    [ -n "$parsed_rows" ] || die "Mali 分发清单中缺少 ${manifest_distro}/arm64 的 ${mali_provider} 资产"
+
+    local sha size asset prov ver src_repo src_ref distro arch depends
+    local dl_url dest actual_size actual_sha
+    local archive_path="" driver_ver="" meta_repo="" meta_ref="" meta_distro="" meta_arch=""
+    local -a deb_paths=()
+
+    while IFS=$'\t' read -r sha size asset prov ver src_repo src_ref distro arch depends; do
+        [ -n "$asset" ] || continue
+        [[ "$asset" != */* && "$asset" != *..* ]] || die "非法的 Mali 资产文件名：$asset"
+        [ -n "$driver_ver" ] || driver_ver="$ver"
+        [ -n "$meta_repo" ] || meta_repo="$src_repo"
+        [ -n "$meta_ref" ] || meta_ref="$src_ref"
+        [ -n "$meta_distro" ] || meta_distro="$distro"
+        [ -n "$meta_arch" ] || meta_arch="$arch"
+
+        dl_url="https://github.com/${repo}/releases/download/${rel_tag}/${asset}"
+        dest="$work_dir/$asset"
+        info "[Mali] 下载 ${manifest_distro} 原生驱动资产：${asset}"
+        curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$dest" "$dl_url" || \
+            die "下载 Mali 资产失败：$dl_url"
+        actual_size="$(stat -c '%s' "$dest")"
+        [ "$actual_size" = "$size" ] || die "Mali 资产大小校验失败：$asset (期望 $size，实际 $actual_size)"
+        actual_sha="$(sha256sum "$dest" | awk '{print $1}')"
+        [ "$actual_sha" = "$sha" ] || die "Mali 资产 SHA-256 校验失败：$asset"
+
+        case "$asset" in
+            *.tar.gz)
+                [ -z "$archive_path" ] || die "Mali 分发清单为 ${manifest_distro}/${mali_provider} 返回了多个 tar.gz 资产"
+                archive_path="$dest"
+                ;;
+            *.deb)
+                deb_paths+=("$dest")
+                ;;
+            *)
+                die "不支持的 Mali 资产类型：$asset"
+                ;;
+        esac
+    done <<< "$parsed_rows"
+
+    local -a cmd=("$install_mesa_bin" --install-mali "$mali_provider")
+    if [ -n "$archive_path" ] && ((${#deb_paths[@]} > 0)); then
+        die "Mali 分发清单同时包含 tar.gz 与 deb 资产：${manifest_distro}/${mali_provider}"
+    elif [ -n "$archive_path" ]; then
+        cmd+=(--archive "$archive_path")
+    elif ((${#deb_paths[@]} > 0)); then
+        cmd+=(--debs "${deb_paths[@]}")
+    else
+        die "未获取到 ${manifest_distro}/${mali_provider} 的有效资产"
+    fi
+    [ -z "$driver_ver" ] || cmd+=(--driver-version "$driver_ver")
+    [ -z "$meta_repo" ] || cmd+=(--source-repo "$meta_repo")
+    [ -z "$meta_ref" ] || cmd+=(--source-ref "$meta_ref")
+    [ -z "$meta_distro" ] || cmd+=(--distro "$meta_distro")
+    [ -z "$meta_arch" ] || cmd+=(--arch "$meta_arch")
+
+    # shellcheck disable=SC2086
+    "${cmd[@]}" ${MALI_INSTALL_EXTRA_ARGS:-}
+}
+
 install_isolated_drivers() {
     local install_mesa_bin="$1" manifest_dir="$2" prefix_root="$3" verify_bin="$4" system_root="$5"
-    local distro_key="${6:-debian13}" official_root="${7:-$system_root}"
-    local mesa_help required_providers="" mali_args mali_provider provider
-    local should_install_mali=true missing_abi=""
+    local distro_key="${6:-debian13}" official_root="${7:-$system_root}" manifest_distro="${8:-}"
+    local mesa_help required_providers="" mali_args mali_provider provider mali_work_dir=""
+    local should_install_mali=true
     local -a verify_args=()
 
     mkdir -p -- "$manifest_dir" "$prefix_root"
@@ -512,15 +655,21 @@ install_isolated_drivers() {
                     esac
                 done
                 if [ "$should_install_mali" = true ]; then
+                    mali_work_dir="$(mktemp -d -t droidspaces-mali-dl.XXXXXXXX)"
                     for mali_provider in $mali_args; do
-                        # shellcheck disable=SC2086
-                        "$install_mesa_bin" --install-mali "$mali_provider" ${MALI_INSTALL_EXTRA_ARGS:-}
+                        install_mali_provider_with_distro_payload \
+                            "$install_mesa_bin" "$mali_provider" "$manifest_distro" "$mali_work_dir"
                         if [ ! -f "$manifest_dir/${mali_provider}.manifest" ]; then
+                            rm -rf -- "$mali_work_dir"
                             info "[错误] 安装 ${mali_provider} 后缺少 ${manifest_dir}/${mali_provider}.manifest"
                             exit 1
                         fi
+                        if [ "$mali_provider" = "mali-lfdevs" ]; then
+                            normalize_vulkan_only_lfdevs_manifest "$manifest_dir/${mali_provider}.manifest"
+                        fi
                         required_providers="$required_providers ${mali_provider}"
                     done
+                    rm -rf -- "$mali_work_dir"
                 fi
                 ;;
             *)
@@ -609,9 +758,10 @@ cmd_install() {
     local dnf_conf="${DNF_CONF_FILE:-${system_root}/etc/dnf/dnf.conf}"
     local dnf_cache="${DNF_CACHE_DIR:-${system_root}/var/cache/dnf}"
 
-    local distro_key universal_mesa=false
+    local distro_key manifest_distro universal_mesa=false
     local -a APT_POST_PKGS=()
     distro_key="$(detect_distro_key "$os_release")"
+    manifest_distro="$(detect_mali_manifest_distro "$os_release")"
 
     if is_universal_requested; then
         universal_mesa=true
@@ -625,19 +775,19 @@ cmd_install() {
 
     if [ "$universal_mesa" = true ]; then
         case "$distro_key" in
-            debian13|ubuntu26)
+            debian13|ubuntu24|ubuntu26)
                 install_universal_apt "$distro_key" "$official_root" "$apt_hold_file" "$apt_sim_log"
-                install_isolated_drivers "$install_mesa_bin" "$manifest_dir" "$prefix_root" "$verify_bin" "$system_root" "$distro_key" "$official_root"
+                install_isolated_drivers "$install_mesa_bin" "$manifest_dir" "$prefix_root" "$verify_bin" "$system_root" "$distro_key" "$official_root" "$manifest_distro"
                 post_check_apt "$official_root" "$apt_lists_dir" "${APT_POST_PKGS[@]}"
                 ;;
             arch)
                 install_universal_arch "$official_root" "$pacman_conf"
-                install_isolated_drivers "$install_mesa_bin" "$manifest_dir" "$prefix_root" "$verify_bin" "$system_root" "$distro_key" "$official_root"
+                install_isolated_drivers "$install_mesa_bin" "$manifest_dir" "$prefix_root" "$verify_bin" "$system_root" "$distro_key" "$official_root" "$manifest_distro"
                 post_check_arch "$official_root" "$pacman_cache" "$pacman_sync"
                 ;;
             fedora)
                 install_universal_fedora "$official_root" "$dnf_conf"
-                install_isolated_drivers "$install_mesa_bin" "$manifest_dir" "$prefix_root" "$verify_bin" "$system_root" "$distro_key" "$official_root"
+                install_isolated_drivers "$install_mesa_bin" "$manifest_dir" "$prefix_root" "$verify_bin" "$system_root" "$distro_key" "$official_root" "$manifest_distro"
                 post_check_fedora "$official_root" "$dnf_cache"
                 ;;
             *)

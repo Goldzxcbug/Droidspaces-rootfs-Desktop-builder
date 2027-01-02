@@ -146,16 +146,16 @@ RUN : > /etc/environment
 
 RUN <<'EOF_ENV'
     set -eu
-    if [ "${ENABLE_mesa_ARG:-}" = "true" ]; then
-        if [ "${DISPLAY_BACKEND:-}" = "anland-wayland" ]; then
-            if [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" != "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
+        if [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" != "true" ] || [ "${DESKTOP:-none}" = "none" ]; then
+            if [ "${DISPLAY_BACKEND:-}" = "anland-wayland" ]; then
                 echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment
                 echo "GALLIUM_DRIVER=kgsl" >> /etc/environment
                 echo "FD_FORCE_KGSL=1" >> /etc/environment
+            elif [ "${DISPLAY_BACKEND:-}" = "zygone-wayland" ]; then
+                echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment
+                echo "FD_FORCE_KGSL=1" >> /etc/environment
             fi
-        elif [ "${DISPLAY_BACKEND:-}" = "zygone-wayland" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ]; then
-            echo "MESA_LOADER_DRIVER_OVERRIDE=kgsl" >> /etc/environment
-            echo "FD_FORCE_KGSL=1" >> /etc/environment
         fi
     fi
 EOF_ENV
@@ -172,7 +172,7 @@ COPY scripts/start/ /tmp/droidspaces-start/
 RUN <<'EOF_RUN'
     set -eu
 
-    if [ "${ENABLE_mesa_ARG:-}" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] && [ "${DISPLAY_BACKEND:-}" = "x11" ] ; then
+    if [ "${ENABLE_mesa_ARG:-}" = "true" ] && [ "${INSTALL_ADRENO_DRIVER_ARG:-true}" = "true" ] && [ "${DISPLAY_BACKEND:-}" = "x11" ] && { [ "${ENABLE_UNIVERSAL_GPU_ARG:-true}" != "true" ] || [ "${DESKTOP:-none}" = "none" ]; }; then
         cat <<'EOF' >> /etc/environment
 MESA_LOADER_DRIVER_OVERRIDE=kgsl
 TU_DEBUG=noconform
@@ -203,6 +203,7 @@ RUN <<'EOF_MESA'
     INSTALL_MALI_DRIVERS_ARG="${INSTALL_MALI_DRIVERS_ARG:-true}" \
     MALI_INSTALL_ARGS="${MALI_INSTALL_ARGS:-mali-lfdevs mali-alhkxsj}" \
     MALI_INSTALL_EXTRA_ARGS="${MALI_INSTALL_EXTRA_ARGS:-}" \
+    ANLAND_RELEASE_REPOSITORY="${ANLAND_RELEASE_REPOSITORY:-Goldzxcbug/droidspaces-package}" \
     DESKTOP="${DESKTOP:-}" \
     /usr/local/sbin/install-rootfs-gpu-drivers install
 EOF_MESA

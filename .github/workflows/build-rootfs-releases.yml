@@ -73,7 +73,7 @@ on:
         type: boolean
         default: true
       gpu_driver:
-        description: GPU 支持（Debian 13 / Ubuntu 26.04 / Arch / Fedora 43-45 Anland Wayland 支持高通+天玑双驱动；Ubuntu 24/25 及其他后端仅支持高通）
+        description: GPU 驱动（桌面镜像支持高通 + 天玑双驱动；Ubuntu 25 及无桌面仅支持高通）
         required: true
         type: choice
         default: all

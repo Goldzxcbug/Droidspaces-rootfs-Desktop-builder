@@ -61,7 +61,7 @@ target_is_known() {
 
 universal_gpu_target_supported() {
     case "${1:-}" in
-        Debian-13|Ubuntu-26|Arch|Fedora-43|Fedora-44|Fedora-45) return 0 ;;
+        Debian-13|Ubuntu-24|Ubuntu-26|Arch|Fedora-43|Fedora-44|Fedora-45) return 0 ;;
         *) return 1 ;;
     esac
 }
